@@ -723,9 +723,11 @@ class GameEngine
             $state['players'][$s]['betThisStreet'] = 0;
             $state['players'][$s]['actedThisRound'] = false;
             $state['players'][$s]['canRaise'] = true;
-            if (!$p['out'] && !$p['folded'] && !$p['allIn']) {
-                $state['players'][$s]['lastAction'] = null;
-            }
+            // Clear every player's last action when a betting round ends so the
+            // UI badge can't be mistaken for something they did this round.
+            // Folded players stay dimmed with mucked cards and all-in players
+            // keep their own ALL-IN badge, so no state is lost here.
+            $state['players'][$s]['lastAction'] = null;
         }
     }
 

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PK Poker</title>
 <meta name="description" content="Play Texas Hold'em, 5-Card Draw, and 5-Card Stud with friends and bots.">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 
@@ -162,13 +162,13 @@
   </div>
 </template>
 
-<script src="js/cards.js?v=1"></script>
-<script src="js/sound.js?v=1"></script>
-<script src="js/anim.js?v=1"></script>
-<script src="js/api.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
-<script src="js/lobby.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
-<script src="js/main.js?v=1"></script>
+<script src="js/cards.js?v=3"></script>
+<script src="js/sound.js?v=3"></script>
+<script src="js/anim.js?v=3"></script>
+<script src="js/api.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
+<script src="js/lobby.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
+<script src="js/main.js?v=3"></script>
 </body>
 </html>

@@ -39,6 +39,22 @@
   var EASE_CHIP = 'cubic-bezier(0.32, 0.08, 0.28, 1)';
 
   /* Run a WAAPI animation; resolve on finish/cancel, with a safety timer. */
+  /*
+   * Seats (and other centred elements) carry a base CSS transform such as
+   * translate(-50%, -50%). A WAAPI keyframe that sets `transform` REPLACES the
+   * whole property, which would drop that centring and make the element jump
+   * by half its own size. Prefix every animated transform with the element's
+   * current computed transform so it composes instead of clobbering.
+   */
+  function baseTransform(el) {
+    try {
+      var t = window.getComputedStyle(el).transform;
+      return (!t || t === 'none') ? '' : t + ' ';
+    } catch (e) {
+      return '';
+    }
+  }
+
   function run(el, frames, timing) {
     return new Promise(function (resolve) {
       var settled = false;
@@ -238,10 +254,11 @@
   function pulse(el) {
     try {
       if (!el || reduced() || !canAnimate(el)) return Promise.resolve();
+      var b = baseTransform(el);
       return run(el, [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.09)', offset: 0.35 },
-        { transform: 'scale(1)' }
+        { transform: b + 'scale(1)' },
+        { transform: b + 'scale(1.09)', offset: 0.35 },
+        { transform: b + 'scale(1)' }
       ], { duration: 320, easing: 'ease-out' });
     } catch (e) {
       return Promise.resolve();
@@ -251,13 +268,14 @@
   function shake(el) {
     try {
       if (!el || reduced() || !canAnimate(el)) return Promise.resolve();
+      var b = baseTransform(el);
       return run(el, [
-        { transform: 'translateX(0)' },
-        { transform: 'translateX(-7px)', offset: 0.15 },
-        { transform: 'translateX(6px)', offset: 0.35 },
-        { transform: 'translateX(-4px)', offset: 0.55 },
-        { transform: 'translateX(3px)', offset: 0.75 },
-        { transform: 'translateX(0)' }
+        { transform: b + 'translateX(0)' },
+        { transform: b + 'translateX(-7px)', offset: 0.15 },
+        { transform: b + 'translateX(6px)', offset: 0.35 },
+        { transform: b + 'translateX(-4px)', offset: 0.55 },
+        { transform: b + 'translateX(3px)', offset: 0.75 },
+        { transform: b + 'translateX(0)' }
       ], { duration: 360, easing: 'ease-in-out' });
     } catch (e) {
       return Promise.resolve();

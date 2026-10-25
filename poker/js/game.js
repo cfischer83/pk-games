@@ -32,7 +32,6 @@
   var seatCardKeys = {};        // seat -> array of 'B' | card code
   var prevBets = {};            // seat -> last betThisStreet
   var tagKeys = {};             // seat -> last shown action-tag key
-  var tagTimers = {};
   var boardKeys = [];
   var lastPotTotal = -1;
 
@@ -256,21 +255,30 @@
     return map[a] || String(a).toUpperCase();
   }
 
-  function showActionTag(seat, text, action) {
+  /*
+   * Set (or clear, with an empty string) a seat's action badge. An empty tag
+   * is faded out by the .seat-action-tag:empty rule, which is how the badges
+   * disappear when a betting round ends. Passing a null `action` updates the
+   * label silently - used when re-rendering rather than reacting to a move.
+   */
+  function setActionTag(seat, text, action) {
     var seatEl = seatEls[seat];
     if (!seatEl) return;
     var tag = seatEl.querySelector('.seat-action-tag');
     if (!tag) return;
+    if (tag.textContent === text) return;
     tag.textContent = text;
-    tag.classList.remove('show');
-    // force restart of any CSS transition
+    if (!text) return;
+    // Replay the pop-in for the new label.
+    tag.style.animation = 'none';
     void tag.offsetWidth;
-    tag.classList.add('show');
-    if (tagTimers[seat]) clearTimeout(tagTimers[seat]);
-    tagTimers[seat] = setTimeout(function () { tag.classList.remove('show'); }, 1800);
-    if (action === 'fold') { snd('fold'); anim('shake', seatEl); }
+    tag.style.animation = '';
+    // Animate the info pill rather than the whole seat: shaking/scaling the
+    // seat would drag the player's cards around with it.
+    var pill = seatEl.querySelector('.seat-info') || seatEl;
+    if (action === 'fold') { snd('fold'); anim('shake', pill); }
     else if (action === 'check') snd('check');
-    else if (action === 'allin') { snd('allin'); anim('pulse', seatEl); }
+    else if (action === 'allin') { snd('allin'); anim('pulse', pill); }
   }
 
   function updateSeat(seat, p, state, mode, winnerSet) {
@@ -312,15 +320,14 @@
     }
     prevBets[seat] = bet;
 
-    // action tag
-    if (mode === 'diff' && p.lastAction) {
-      var tk = state.handNumber + '.' + state.street + '.' + p.lastAction + '.' + bet + '.' + (p.drawCount === null ? '' : p.drawCount);
-      if (tagKeys[seat] !== tk) {
-        tagKeys[seat] = tk;
-        showActionTag(seat, actionTagText(p), p.lastAction);
-      }
-    } else if (mode !== 'diff') {
-      tagKeys[seat] = state.handNumber + '.' + state.street + '.' + (p.lastAction || '') + '.' + bet + '.' + (p.drawCount === null ? '' : p.drawCount);
+    // Action tag. The key includes hand + street, so when a betting round ends
+    // (the engine clears lastAction) the badge is cleared too instead of
+    // lingering into the next round and reading as a fresh move.
+    var tk = state.handNumber + '.' + state.street + '.' + (p.lastAction || '') +
+      '.' + bet + '.' + (p.drawCount === null ? '' : p.drawCount);
+    if (tagKeys[seat] !== tk) {
+      tagKeys[seat] = tk;
+      setActionTag(seat, actionTagText(p), mode === 'diff' ? p.lastAction : null);
     }
 
     renderSeatCards(seat, p, mode);
@@ -328,26 +335,62 @@
 
   /* ---------------- Board & pot ---------------- */
 
+  /*
+   * Five fixed board slots. Appending cards straight into #board made the
+   * row grow as each street landed, sliding the already-dealt cards sideways
+   * (the board is centre-aligned). Dealing into permanent slots keeps every
+   * community card anchored for the whole hand.
+   */
+  function ensureBoardSlots(container) {
+    if (container.childElementCount === 5) {
+      var allSlots = true;
+      for (var c = 0; c < 5; c++) {
+        if (!container.children[c].classList.contains('board-slot')) { allSlots = false; break; }
+      }
+      if (allSlots) return;
+    }
+    while (container.firstChild) container.removeChild(container.firstChild);
+    for (var i = 0; i < 5; i++) {
+      var slot = document.createElement('div');
+      slot.className = 'board-slot';
+      container.appendChild(slot);
+    }
+  }
+
   function renderBoard(state, mode) {
     var container = el('board');
     if (!container) return;
     var board = state.board || [];
 
-    var resync = mode !== 'diff' || board.length < boardKeys.length || container.children.length !== boardKeys.length;
+    // Only hold'em has community cards; keep the element empty otherwise so
+    // the #board:empty rule collapses it.
+    if (state.variant !== 'holdem') {
+      if (container.childElementCount) {
+        while (container.firstChild) container.removeChild(container.firstChild);
+      }
+      boardKeys = [];
+      return;
+    }
+
+    ensureBoardSlots(container);
+    var slots = container.children;
+
+    var resync = mode !== 'diff' || board.length < boardKeys.length;
     if (!resync) {
       for (var i = 0; i < boardKeys.length; i++) {
         if (boardKeys[i] !== board[i]) { resync = true; break; }
       }
     }
     if (resync) {
-      while (container.firstChild) container.removeChild(container.firstChild);
-      for (var j = 0; j < board.length; j++) {
-        container.appendChild(makeCard(board[j], {}));
+      for (var j = 0; j < 5; j++) {
+        var slot = slots[j];
+        while (slot.firstChild) slot.removeChild(slot.firstChild);
+        if (board[j]) slot.appendChild(makeCard(board[j], {}));
       }
     } else if (board.length > boardKeys.length) {
       snd('deal');
       for (var a = boardKeys.length; a < board.length; a++) {
-        dealCard(container, board[a], false, (a - boardKeys.length) * 180);
+        dealCard(slots[a], board[a], false, (a - boardKeys.length) * 180);
       }
     }
     boardKeys = board.slice();
@@ -497,6 +540,7 @@
     if (bar) bar.classList.add('hidden');
     var sizer = bar ? bar.querySelector('.bet-sizer') : null;
     if (sizer) sizer.classList.add('hidden');
+    if (bar) bar.classList.remove('sizing');
     var help = bar ? bar.querySelector('.draw-help') : null;
     if (help) help.classList.add('hidden');
     lastBarKey = '';
@@ -621,10 +665,12 @@
     };
     cancel.onclick = function () {
       sizer.classList.add('hidden');
+      bar.classList.remove('sizing');
     };
 
     setVal(minTo);
     sizer.classList.remove('hidden');
+    bar.classList.add('sizing');
   }
 
   function buildBetBar(state) {
@@ -674,6 +720,7 @@
 
     var sizer = bar.querySelector('.bet-sizer');
     if (sizer) sizer.classList.add('hidden');
+    bar.classList.remove('sizing');
     var help = bar.querySelector('.draw-help');
     if (help) help.classList.add('hidden');
     bar.classList.remove('hidden');
@@ -713,6 +760,7 @@
 
     var sizer = bar.querySelector('.bet-sizer');
     if (sizer) sizer.classList.add('hidden');
+    bar.classList.remove('sizing');
     var help = bar.querySelector('.draw-help');
     if (help) help.classList.remove('hidden');
     bar.classList.remove('hidden');
@@ -1130,7 +1178,11 @@
       if (youSeat !== null && state.actionSeat === youSeat &&
         (state.phase === 'acting' || state.phase === 'drawing') && mode !== 'initial') {
         snd('turn');
-        if (seatEls[youSeat]) anim('pulse', seatEls[youSeat]);
+        // Pulse just the name/chips pill; the .acting gold ring is the real
+        // highlight and the cards must not move.
+        if (seatEls[youSeat]) {
+          anim('pulse', seatEls[youSeat].querySelector('.seat-info') || seatEls[youSeat]);
+        }
       }
     }
 

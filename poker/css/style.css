@@ -38,6 +38,9 @@
   --wood: #4b3016;
   --wood-dark: #33200e;
 
+  /* Vertical space reserved at the bottom of the table area for the fixed
+     action bar, so the local player's cards are never covered by it. */
+  --bar-reserve: 174px;
   --card-you: 92px;
   --card-sm: 50px;
   --card-board: 72px;
@@ -506,7 +509,7 @@ label { color: var(--ink-dim); font-size: 13px; font-weight: 600; letter-spacing
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 54px 56px 110px;
+  padding: 54px 56px var(--bar-reserve);
   position: relative;
 }
 
@@ -515,8 +518,8 @@ label { color: var(--ink-dim); font-size: 13px; font-weight: 600; letter-spacing
 --------------------------------------------------------------------------- */
 #poker-table {
   position: relative;
-  width: min(1020px, 100%, calc((100vh - 300px) * 1.9));
-  width: min(1020px, 100%, calc((100dvh - 300px) * 1.9));
+  width: min(1020px, 100%, calc((100vh - 190px - var(--bar-reserve)) * 1.9));
+  width: min(1020px, 100%, calc((100dvh - 190px - var(--bar-reserve)) * 1.9));
   min-width: 260px;
   aspect-ratio: 1.85 / 1;
   border-radius: 50%;
@@ -589,6 +592,8 @@ label { color: var(--ink-dim); font-size: 13px; font-weight: 600; letter-spacing
   justify-content: center;
   min-height: calc(var(--card-board) * 1.4 + 4px);
 }
+/* Draw and stud have no community cards - don't reserve dead space. */
+#board:empty { display: none; min-height: 0; }
 .board-slot {
   width: var(--card-board);
   aspect-ratio: 5 / 7;
@@ -607,8 +612,13 @@ label { color: var(--ink-dim); font-size: 13px; font-weight: 600; letter-spacing
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
-  min-height: 30px;
+  /* Fixed height: the pot chip stack grows taller as the pot builds, and
+     #table-center is vertically centred - a changing height would re-centre
+     the block and visibly shift the board on every bet. Chips grow upward
+     out of this box instead. */
+  height: 58px;
 }
 #pot-chips { display: flex; align-items: flex-end; gap: 7px; }
 #pot-label {
@@ -1136,10 +1146,27 @@ label { color: var(--ink-dim); font-size: 13px; font-weight: 600; letter-spacing
   margin-top: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+  /* Two compact rows: slider+amount, then quick buttons sharing a line with
+     cancel/confirm. Keeps the expanded bar short enough to stay clear of the
+     local player's cards. */
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
   animation: screen-in 0.22s var(--ease);
+}
+.bet-sizer > .sizer-row { flex: 1 1 100%; }
+.bet-sizer > .sizer-quick { flex: 1 1 auto; }
+.bet-sizer > .sizer-actions { flex: 0 0 auto; margin-left: auto; }
+
+/* While sizing a bet the sizer owns the bar (it has its own cancel/confirm),
+   so the Fold/Call/Raise row is hidden - this is what keeps the expanded bar
+   from growing over the player's hand. */
+#action-bar.sizing .ab-buttons { display: none; }
+#action-bar.sizing .bet-sizer {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .sizer-row { display: flex; align-items: center; gap: 14px; }
@@ -1416,18 +1443,18 @@ body > .confetti-layer { position: fixed; }
    16. Responsive
 --------------------------------------------------------------------------- */
 @media (max-width: 980px) {
-  :root { --card-you: 78px; --card-sm: 44px; --card-board: 60px; --card-w: 68px; }
-  #table-area { padding: 34px 44px 90px; }
+  :root { --bar-reserve: 170px; --card-you: 78px; --card-sm: 44px; --card-board: 60px; --card-w: 68px; }
+  #table-area { padding: 34px 44px var(--bar-reserve); }
 }
 
 @media (max-width: 700px) {
-  :root { --card-you: 66px; --card-sm: 40px; --card-board: 52px; --card-w: 58px; }
+  :root { --bar-reserve: 172px; --card-you: 66px; --card-sm: 40px; --card-board: 52px; --card-w: 58px; }
 
   #game-hud { padding: 8px 10px; }
   #hud-hand, #hud-blinds { font-size: 11px; }
   .hud-btn { width: 34px; height: 34px; font-size: 14px; }
 
-  #table-area { padding: 44px 30px 124px; }
+  #table-area { padding: 44px 30px var(--bar-reserve); }
   #poker-table { border-width: 9px; }
 
   .seat-avatar { width: 34px; height: 34px; font-size: 17px; }
@@ -1466,13 +1493,13 @@ body > .confetti-layer { position: fixed; }
 }
 
 @media (max-width: 480px) {
-  :root { --card-you: 58px; --card-sm: 34px; --card-board: 45px; --card-w: 50px; }
+  :root { --bar-reserve: 186px; --card-you: 58px; --card-sm: 34px; --card-board: 45px; --card-w: 50px; }
 
   .logo { font-size: 42px; }
   .home-wrap, .create-wrap, .lobby-wrap { padding-left: 14px; padding-right: 14px; }
   .variant-picker { grid-template-columns: 1fr; }
 
-  #table-area { padding: 34px 16px 130px; }
+  #table-area { padding: 34px 16px var(--bar-reserve); }
   #board { gap: 5px; }
   #table-center { gap: 8px; }
   #pot-label { font-size: 12px; padding: 2px 12px; }
@@ -1499,7 +1526,7 @@ body > .confetti-layer { position: fixed; }
 }
 
 @media (max-height: 560px) and (orientation: landscape) {
-  #table-area { padding: 16px 60px 80px; }
+  #table-area { padding: 16px 60px var(--bar-reserve); }
   #game-hud { padding: 6px 12px; }
   :root { --card-you: 60px; --card-sm: 36px; --card-board: 48px; }
 }
