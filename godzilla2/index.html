@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Godzilla 2 • Lunar Siege | Planet Kodiak Games</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="console">
+    <div id="display">
+      <canvas id="game" width="320" height="240" aria-label="Godzilla 2, Lunar Siege. Use arrows to move, Z to punch, X to kick, space for atomic breath, and Enter to start."></canvas>
+      <p id="status" role="status">Loading…</p>
+      <div id="menu"></div>
+    </div>
+    <div id="switches">
+      <button id="select">Select</button>
+      <button id="start">Start</button>
+    </div>
+    <div id="pad" aria-label="Movement">
+      <div class="cross"></div>
+      <button data-key="up" aria-label="Jump"></button>
+      <button data-key="down" aria-label="Guard"></button>
+      <button data-key="left" aria-label="Walk left"></button>
+      <button data-key="right" aria-label="Walk right"></button>
+    </div>
+    <div id="actions">
+      <button data-key="beam">Beam</button>
+      <button data-key="punch">Punch</button>
+      <button data-key="kick">Kick</button>
+    </div>
+  </main>
+  <script src="js/art.js"></script>
+  <script src="js/scenery.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/campaign.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/bosses.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/input.js"></script>
+</body>
+</html>
