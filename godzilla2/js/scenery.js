@@ -170,6 +170,84 @@ function machine(g,x,y,w,h) {
     rect(x+i,y+7,2,2,i%5?blue:red,g);
   }
 }
+// Give the second stretch of each route its own skyline. At half camera
+// speed this 640-pixel strip spans four screens of walking.
+function middleGround(id,near) {
+  const g=surface(1280,FLOOR),rng=randomStream(102+id);
+  g.drawImage(near,0,0);
+  g.translate(640,0);
+  g.drawImage(near,0,0);
+  if(id===0){
+    // Suspension bridge and reflections in the bay.
+    const ink='#101038',edge='#504080';
+    g.clearRect(0,80,640,132);
+    rect(0,181,640,30,ink,g);
+    for(let i=0;i<370;i++)rect(rng()*640,182+rng()*29,1+rng()*11,1,rng()<.9?edge:'#dc6638',g);
+    for(let x=0;x<640;x++) {
+      const y=round(150-55*((x%160-80)/80)**2);
+      rect(x,y,1,3,ink,g);
+      rect(x,y,1,1,edge,g);
+      if(x%10===0)rect(x,y+2,1,159-y,ink,g);
+    }
+    for(let x=0;x<=640;x+=160){
+      rect(x-5,88,10,100,ink,g);rect(x-4,88,2,94,edge,g);
+      rect(x-8,92,16,5,ink,g);rect(x-1,85,2,3,red,g);
+      rect(x-9,178,18,10,ink,g);
+    }
+    rect(0,161,640,10,ink,g);
+    rect(0,161,640,1,edge,g);
+    for(let i=0;i<640;i+=10)rect(i,163,2,1,gold,g);
+  } else if(id===1){
+    // A partly submerged aqueduct with collapsed spans.
+    for(let x=0;x<640;x+=80){
+      if(x===160||x===480)continue;
+      for(let i=0;i<80;i++) {
+        const h=50-Math.floor(Math.sqrt(1600-(i-40)**2));
+        rect(x+i,104,1,h,'#161450',g);
+        rect(x+i,101,1,3,'#5068c8',g);
+        rect(x+i,103+h,1,3,'#352e94',g);
+      }
+      for(const u of [x,x+80]){
+        rect(u-7,117,14,69,'#161450',g);
+        rect(u-7,117,3,69,'#352e94',g);
+        rect(u-10,139,20,4,'#5348ac',g);
+        rect(u-11,186,22,1,'#54c8e8',g);
+      }
+    }
+  } else if(id===2){
+    // Climb under a canopy of hanging vines.
+    for(let x=0;x<640;x+=6) {
+      const y=61+round(9*Math.sin(x*.043)+rng()*9);
+      rect(x,34,6,y-34,'#081828',g);
+      rect(x,y-4,6,4,'#186040',g);
+      if(rng()>.46)continue;
+      const h=round(22+rng()*65);
+      rect(x,y,1,h,'#183828',g);
+      for(let j=0;j<h-3;j+=7){
+        const u=x+(j%2?1:-4);
+        rect(u,y+j,4,3,'#184c30',g);rect(u+1,y+j+2,2,2,'#348450',g);
+      }
+    }
+  } else if(id===3){
+    // Lava channels on the far bank of the rift.
+    rect(0,182,640,29,'#821218',g);
+    for(let i=0;i<530;i++)rect(rng()*640,182+rng()*29,2+rng()*14,1,rng()<.7?'#d83010':'#f87018',g);
+    for(let x=0;x<640;x+=14+round(rng()*27)){
+      const h=4+round(rng()*13);
+      rect(x,FLOOR-h,36,h,'#48102c',g);
+      rect(x,FLOOR-h,36,1,'#fe7020',g);
+    }
+  } else {
+    // Green machinery from the supplied tiles, set into the station wall.
+    rect(0,34,640,42,'#121234',g);
+    for(let x=0;x<640;x+=32)machine(g,x,38,32,30);
+    for(let x=32;x<640;x+=128) {
+      machine(g,x-6,64,36,143);
+      for(let i=0;i<2;i++)g.drawImage(images['nes-misc'],1+25*(x>>7),1481,24,64,x,71+64*i,24,64);
+    }
+  }
+  return g.canvas;
+}
 function buildStage(id) {
   const sky=surface(W,H),far=surface(640,FLOOR),near=surface(640,FLOOR),floor=surface(320,29);
   const rng=randomStream(id+32);
@@ -261,7 +339,7 @@ function buildStage(id) {
       rect(x,0,1,len+2,edge[2],floor);rect(x,0,1,len,edge[1],floor);rect(x,0,1,2,edge[0],floor);
     }
   }
-  terrain={id,sky:sky.canvas,far:far.canvas,near:near.canvas,floor:floor.canvas};
+  terrain={id,sky:sky.canvas,far:far.canvas,near:middleGround(id,near.canvas),floor:floor.canvas};
 }
 function scene(camera,t) {
   const {id,sky,far,near,floor}=terrain;
@@ -273,7 +351,7 @@ function scene(camera,t) {
     ctx.drawImage(img,x,y);
     if(x+img.width<W)ctx.drawImage(img,x+img.width,y);
   }
-  if(id===0 && t%68<38) for(const [x,y] of [[133,96],[461,120]])rect((x-round(camera*.5)+1280)%640,y,2,2,red);
+  if(id===0 && t%68<38) for(const [x,y] of [[133,96],[461,120]])rect((x-round(camera*.5)+2560)%1280,y,2,2,red);
   if(id===2||id===3)for(let i=1;i<=16;i++){
     const x=(i*87+Math.sin((t+23*i)*.04)*5+4*W-round(camera*.36))%W;
     rect(x,207-(i*31+(t>>1))%104,1,2,id===2?gold:red);

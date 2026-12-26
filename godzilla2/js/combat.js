@@ -4,7 +4,38 @@
 const duration={punch:17,kick:24,tail:32,beam:54};
 const beamWidth=age=>8*clamp((age-17)*2,0,12);
 const heroHeight=p=>p.guard||p.action==='tail'?43:59;
-const enemyStats={tank:[4,14,15],bird:[4,18,24],runner:[8,25,32],saucer:[3,9,11],turret:[14,19,64]};
+// Health, hurtbox half-width, height, starting altitude.
+const enemyStats={
+  tank:[4,14,15,0],bird:[4,18,24,71],runner:[8,25,32,0],saucer:[3,9,11,89],
+  turret:[14,19,64,0],interceptor:[4,21,14,94],dart:[4,18,13,18],
+  cruiser:[9,19,15,52],rotor:[4,11,15,70],pod:[6,13,16,0]
+};
+function wreck(x,y){
+  G.fx.push({kind:'wreck',x,y,age:0,life:26});
+}
+function dropLife(e){
+  if(++G.kills%3!==0)return;
+  G.drops.push({x:e.x,y:e.y-e.h/2,vy:-2.1,age:0});
+}
+function updateDrops(){
+  const p=G.p;
+  G.drops=G.drops.filter(drop=>{
+    if(++drop.age>=300 || drop.x<G.camera-8)return false;
+    drop.vy+=.13;
+    drop.y+=drop.vy;
+    if(drop.y>=FLOOR-9) {
+      drop.y=FLOOR-9;
+      drop.vy=drop.vy>1 ? -drop.vy*.4 : 0;
+    }
+    if(drop.age<12 || p.hp>=p.max || Math.abs(drop.x-p.x)>19 ||
+       drop.y<p.y-heroHeight(p)-7 || drop.y>p.y+7)return true;
+    const gain=Math.min(6,p.max-p.hp);
+    p.hp+=gain;
+    popup('LIFE +'+gain,drop.x,p.y-69,aqua);
+    sound('select');
+    return false;
+  });
+}
 function burst(x,y,scale=1) {
   G.fx.push({kind:'blast',x,y,age:0,scale,life:24});
   for(let i=0;i<6;i++){
@@ -50,18 +81,22 @@ function damage(e,amount,x,y) {
       finishStage();
       return;
     }
-    burst(e.x,e.y-e.h*.5,1.6);
+    if(ships[e.kind] || e.kind==='tank' || e.kind==='turret')wreck(e.x,e.y-e.h*.5);
+    else burst(e.x,e.y-e.h*.5,1.6);
     sound('boom');
     if(e.kind==='turret') {
       G.gun++;G.shake=10;
-      const midway=G.gun===2 && level().guns.length>2;
+      const midway=G.gun%2===0 && G.gun<level().guns.length;
       const healed=Math.min(p.max-p.hp,midway?10:6);
       p.hp+=healed;
       p.energy=Math.min(100,p.energy+30);
       score(1000);
       if(midway)save('midway');
       popup(midway?'CHECKPOINT':healed?'LIFE +'+healed:'POWER UP',e.x,e.y-75,aqua);
-    } else score(e.kind==='runner'?500:200);
+    } else {
+      dropLife(e);
+      score(e.kind==='runner'||e.kind==='cruiser'?500:200);
+    }
   }
 }
 function shoot(x,y,vx,vy,damage,r=4,color=red,type='shot',gravity=0) {
@@ -133,14 +168,14 @@ function strike(p) {
   }
   for (const s of G.shots) if(!s.dead && !['pool','wave','bolt'].includes(s.type) &&
     overlaps(s.x,s.y+s.r,s.r,2*s.r)) {
-    s.dead=true;burst(s.x,s.y,.6);score(50);
+    s.dead=true;G.fx.push({kind:'flare',x:s.x,y:s.y,age:0,life:20});score(50);
   }
   for(const e of G.boss?[G.boss]:G.foes) {
     if(p.hits.has(e)||e.hp<=0||!overlaps(e.x,e.y,e.w,e.h))continue;
     p.hits.add(e);
     const x=e.x-e.w*p.dir;
     damage(e,amount,x,Math.max(e.y-e.h+2,Math.min(e.y-3,p.y-(top+bottom)/2)));
-    if(e.kind && e.kind!=='turret' && e.kind!=='saucer')e.x+=9*p.dir;
+    if(e.kind && !['turret','saucer','pod'].includes(e.kind))e.x+=9*p.dir;
   }
 }
 function updateHero(){
@@ -153,28 +188,31 @@ function updateHero(){
   if(p.queue)p.queue--;
   const down=held('down'), dx=Number(held('right'))-Number(held('left'));
   for (const key of ['punch','kick','beam']) if(pressed(key)){
-    p.next=key;p.queue=9;
+    // Record the chord when pressed, even if a previous attack is ending.
+    p.next=key==='beam' && (down || pressed('down'))?'tail':key;
+    p.queue=9;
   }
   if(p.action && ++p.age>=duration[p.action])p.action='';
   if(p.hurt) {
     p.hurt--;
     p.x+=p.knock*(p.hurt/8);
   } else {
+    if(p.jump && p.y===FLOOR) {
+      p.jump=0;p.vy=-5.35;sound('jump');
+    }
+    if(dx && (!p.action || p.action==='tail'))p.dir=dx;
     if(!p.action) {
-      if(dx)p.dir=dx;
-      if(p.jump && p.y===FLOOR) {
-        p.jump=0;p.vy=-5.35;sound('jump');
-      }
-      p.guard=down && p.y===FLOOR && !p.vy;
-      const key=p.queue?p.next:held('punch')?'punch':held('kick')?'kick':'';
+      p.guard=down;
+      const key=p.queue?p.next:held('punch')?'punch':held('kick')?'kick':
+        down && held('beam')?'tail':'';
       if(key==='beam') {
         if(p.energy>=50)beginAction(p,key);
         else {p.queue=0;G.flash=28;sound('guard')}
-      } else if(key) beginAction(p,p.guard && key==='kick'?'tail':key);
+      } else if(key)beginAction(p,key);
     }
-    p.moving=dx!==0&&!p.guard&&!['beam','tail'].includes(p.action);
+    p.moving=dx!==0 && p.action!=='beam';
     if(p.moving) {
-      p.x+=dx*(p.action ? .79 : 1.48);
+      p.x+=dx*(p.action && p.action!=='tail' ? .79 : 1.48);
       if(p.y===FLOOR)p.step++;
     } else p.step=0;
   }
@@ -205,10 +243,10 @@ function fieldHazards() {
 function spawnFoes() {
   while(G.spawn<G.schedule.length && G.schedule[G.spawn][0]<G.camera+W+35) {
     const [x,kind]=G.schedule[G.spawn++];
-    const [hp,w,h]=enemyStats[kind];
+    const [hp,w,h,altitude]=enemyStats[kind];
     const max=hp+(kind==='turret'?2*G.done.length:0);
-    G.foes.push({x,kind,hp:max,max,w,h,y:FLOOR-(kind==='saucer'?89:kind==='bird'?71:0),
-      t:0,dir:-1,hit:0,warn:false,vy:0,diving:false,leap:false});
+    G.foes.push({x,kind,hp:max,max,w,h,y:FLOOR-altitude,
+      t:0,dir:-1,hit:0,warn:false,vy:0,diving:false,leap:false,frame:0});
   }
 }
 function updateFoes() {
@@ -222,6 +260,45 @@ function updateFoes() {
     const dx=p.x-e.x, dist=Math.abs(dx), d=dx<0?-1:1;
     const speed=1+G.done.length*.06;
     switch(e.kind) {
+      case 'interceptor':
+        // Descend to head height for a strafing run, then climb away.
+        e.x-=1.55*speed;
+        e.y+=clamp((e.x<p.x-4?FLOOR-103:FLOOR-43)-e.y,-2,1);
+        e.warn=e.t>=36 && e.t<57;
+        if(e.t===57 && dx<0)shoot(e.x-24,e.y-7,-2.45*speed,0,3,3);
+        break;
+      case 'dart':
+        // Low fighters accelerate past the player in staggered groups.
+        e.x-=speed*(dist<145?2.56:1.41);
+        e.y=FLOOR-17+round(5*Math.sin(e.t*.09));
+        break;
+      case 'cruiser': {
+        // Stop at firing distance, fire a pair, then fly out of the arena.
+        const n=e.t;
+        if(n>127 || dist>119)e.x-=(n>127?1.55:.87)*speed;
+        e.y=FLOOR-46+round(7*Math.sin(n*.047));
+        e.warn=n>=53&&n<76;
+        if((n===76||n===100) && dx<0)shoot(e.x-19,e.y-6,-1.8*speed,n===76 ? .38 : 0,3,4,gold);
+        break;
+      }
+      case 'rotor':
+        // Spiral down to kick height, then slingshot back over the player.
+        e.x-=speed*(e.t<74?1.17:1.91);
+        e.y=FLOOR-64+round(48*Math.sin(e.t*.046));
+        break;
+      case 'pod': {
+        // Sprout as the player approaches, spit seeds, then retract.
+        if(dist<155)e.awake=true;
+        if(!e.awake)break;
+        const n=e.growth=(e.growth||0)+1;
+        const phase=n%130;
+        e.dir=d;
+        e.frame=Math.min(5,Math.floor(Math.min(phase,130-phase)/7));
+        e.h=Math.min(48,16+8*e.frame);
+        e.warn=phase>=35 && phase<57;
+        if(phase===57)shoot(e.x+d*6,e.y-41,d*1.48,-1.45,3,4,'#9ad628','seed',.057);
+        break;
+      }
       case 'tank': {
         // A cautious gunner gives ground before reloading.
         const n=e.t%128;
@@ -268,7 +345,10 @@ function updateFoes() {
     }
     if(e.kind!=='turret' && Math.abs(p.x-e.x)<e.w+10 && e.y>p.y-heroHeight(p) && e.y-e.h<p.y){
       hurtPlayer(e.kind==='runner'?5:3,e.x,e.kind!=='tank');
-      if(e.kind==='bird'||e.kind==='saucer')e.hp=0;
+      if(e.kind==='bird'||e.kind==='saucer'||ships[e.kind]){
+        e.hp=0;
+        if(ships[e.kind])wreck(e.x,e.y-e.h/2);
+      }
       if(!p.hp)return;
     }
   }
@@ -284,6 +364,9 @@ function fightTick() {
   updateHero();
   if(G.mode!=='fight')return;
   if(G.boss) updateBoss(G.boss);
-  else updateFoes();
+  else {
+    updateFoes();
+    if(G.mode==='fight')updateDrops();
+  }
   if(G.mode==='fight')advanceShots();
 }

@@ -51,9 +51,13 @@ async function verify(browser) {
           tick('start');
         }
         expect('fight');
-        for(let n=0; n<6000 && G.mode!=='clear' && G.mode!=='lost'; n++) {
+        let lastGun=0;
+        for(let n=0; n<9000 && G.mode!=='clear' && G.mode!=='lost'; n++) {
           if(G.mode==='intro')tick('start');
           else play(n);
+          if(G.gun!==lastGun && G.gun%2===0 && G.gun<level().guns.length &&
+             (checkpoint.where!=='midway' || checkpoint.gun!==G.gun))throw Error('Missed checkpoint');
+          lastGun=G.gun;
         }
         expect('clear');
         if(G.id!==id || G.p.hp<=0 || G.gun!==level().guns.length || G.boss.hp>0)
@@ -67,6 +71,70 @@ async function verify(browser) {
       tick('start');
     }
     return runs;
+  });
+  await page.evaluate(()=>{
+    G.done=[];
+    startField(0);
+    G.schedule=[];
+  });
+  const step = n=>page.evaluate(n=>{ for(let i=0;i<n;i++)gameTick();draw() },n);
+  const key = page.keyboard;
+  await key.press('ArrowUp');
+  await step(8);
+  await key.down('ArrowDown');
+  await key.down('Space');
+  await step(14);
+  assert(await page.evaluate(()=>G.p.y<FLOOR && G.p.action==='tail' && G.p.energy===100));
+  await step(32);
+  assert(await page.evaluate(()=>G.p.action==='tail' && G.p.age===13));
+  await key.up('Space');
+  await key.up('ArrowDown');
+  await step(24);
+  for(const [code,action] of [['j','punch'],['k','kick'],['l','beam']]){
+    await key.press(code);
+    await step(1);
+    assert.equal(await page.evaluate(()=>G.p.action),action);
+    await step(60);
+  }
+  await key.down('c');
+  await key.press('l');
+  await step(2);
+  assert.equal(await page.evaluate(()=>G.p.action),'tail');
+  await key.up('c');
+  await page.evaluate(()=>{
+    function check(ok,message){if(!ok)throw Error(message)}
+    startField(0);
+    const p=G.p;
+    function kill(){
+      damage({kind:'dart',x:150,y:165,h:13,hp:4},6,150,165);
+    }
+    kill();kill();
+    check(!G.drops.length,'Life dropped too soon');
+    kill();
+    check(G.drops.length===1,'Missing life pickup');
+    for(let i=0;i<299;i++)updateDrops();
+    check(G.drops.length===1,'Pickup expired early');
+    updateDrops();
+    check(!G.drops.length,'Pickup did not expire');
+    kill();kill();kill();
+    p.x=150;p.hp-=9;
+    for(let i=0;i<60;i++)updateDrops();
+    check(p.hp===p.max-3 && !G.drops.length,'Pickup should heal once on contact');
+    for(let id=0;id<levels.length;id++){
+      startField(id,true);
+      const boss=G.boss;
+      check(boss.x-G.camera-bossFrames[id][bossPose(boss)][4]>=W,'Boss started on screen');
+      for(let i=0;i<120;i++){
+        const prev=boss.x;
+        gameTick();
+        check(prev>=boss.x && prev-boss.x<3,'Boss skipped its entrance');
+      }
+      check(G.mode==='fight' && boss.x===G.camera+244 && G.p.hp===G.p.max,'Bad arena start');
+    }
+    G.gun=4;
+    save('midway');
+    restore();
+    check(G.gun===4 && G.p.x===level().guns[3],'Fourth gun checkpoint was lost');
   });
   assert.deepEqual(errors, []);
   assert.equal(results.length, 6);

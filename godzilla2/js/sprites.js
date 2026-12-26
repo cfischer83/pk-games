@@ -15,6 +15,24 @@ const breathFrames = [[4,552,154,118,49],[164,552,154,118,49]];
 const pteraFrames = [[0,0,116,96,29],[116,0,116,96,29],[232,0,114,96,29],[348,0,114,96,29]];
 const runnerFrames = [[44,22,180,70,39],[236,24,180,68,39],[432,22,180,70,39],[624,24,180,68,39]];
 const blastFrames = [[0,0,10,6,2],[12,0,12,10,3],[26,0,16,12,4],[44,0,20,20,5],[66,0,32,32,8],[100,0,32,32,8]];
+// nes-misc is a native-resolution sheet. Pivots exclude engine exhaust.
+const ships = {
+  interceptor:[[1,1,54,16,30],[56,1,54,16,30]],
+  dart:[[1,154,46,15,20],[48,154,46,15,20]],
+  cruiser:[[1,74,45,16,21],[47,74,45,16,21],[93,74,46,16,21],[140,74,46,16,21]],
+  rotor:[[1,137,23,16,11],[25,137,23,16,11]]
+};
+const pods=[[1,792,32,16,16],[34,784,32,24,16],[67,776,32,32,16],
+  [100,768,32,40,16],[133,760,32,48,16],[166,760,32,48,16]];
+const lives=[[1,25,8,15,4],[10,25,6,15,3],[17,26,8,14,4],[26,26,8,14,4]];
+const flare=[[1,177,15,6,7],[17,174,15,9,7],[33,170,15,13,7],[49,174,15,9,7],[65,170,15,13,7]];
+const fireball=[[1,345,32,32,16],[34,346,32,31,16],[67,356,32,21,16],[100,361,32,16,16]];
+function misc([u,v,w,h,pivot],x=0,y=0) {
+  ctx.drawImage(images['nes-misc'],u,v,w,h,x-pivot,y-h,w,h);
+}
+function lifeSprite(x,y,t) {
+  misc(lives[(t>>3)%4],x,y+7);
+}
 const bossFrames = [
   [[132,8,104,142,24],[16,10,104,140,24],[256,10,104,140,24],[132,404,104,142,24]],
   [[224,20,124,196,36],[358,20,124,196,36],[234,526,114,196,31],[26,792,166,196,57],[312,1990,124,196,36]],
@@ -79,10 +97,16 @@ function heroSprite(p) {
   ctx.restore();
 }
 function enemySprite(e) {
-  at(e.x,e.y,e.kind==='bird'||e.kind==='turret'?e.dir:-e.dir);
+  const rightFacing=e.kind==='bird'||e.kind==='turret'||e.kind==='interceptor';
+  at(e.x,e.y,rightFacing?e.dir:-e.dir);
   if(e.hit>0)ctx.globalAlpha=.55;
   const t=e.t;
-  switch(e.kind) {
+  const frames=ships[e.kind];
+  if(frames) misc(frames[(t>>2)%frames.length]);
+  else switch(e.kind) {
+    case 'pod':
+      misc(pods[e.frame]);
+      break;
     case 'tank':
       sprite('tank',[0,0,64,32,16]);
       for(let x=-11;x<12;x+=5) rect(x+((t>>2)%3),-2,2,1,'#727010');
@@ -164,6 +188,12 @@ function drawParticles() {
       const f=blastFrames[a.age>>2];
       ctx.scale(a.scale,a.scale);
       sprite('explosion',f,f[3]>>2);
+    } else if(a.kind==='wreck'){
+      const f=a.age<6?flare[Math.floor(a.age/2)]:fireball[Math.floor((a.age-6)/5)];
+      misc(f,0,f[3]>>1);
+    } else if(a.kind==='flare'){
+      const f=flare[a.age>>2];
+      misc(f,0,f[3]>>1);
     } else if(a.kind==='text') center(a.str,0,a.color,8,1,0);
     else rect(0,0,2,2,a.color);
     ctx.restore();

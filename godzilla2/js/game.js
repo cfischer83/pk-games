@@ -72,7 +72,7 @@ function updateMenu() {
       }
       break;
     case 'intro':
-      control('Fight',0,0,W,H,resume);break;
+      control('Fight',0,0,W,H,()=>G.fastIntro=true);break;
     case 'fight':
       icon('pause',305,16,'Pause game',pause,30,32);break;
     case 'pause':
@@ -164,14 +164,15 @@ function help() {
   center('BREAK THE GUNS. DEFEAT THE BOSS.',35);
   const lines=mobile?[
     ['D-PAD','WALK / JUMP'],['HOLD DOWN','GUARD SHOTS'],['PUNCH','STRIKE HIGH'],['KICK','STRIKE LOW'],
-    ['DOWN + KICK','TAIL SWEEP'],['BEAM','ATOMIC BREATH'],['II','PAUSE']
+    ['DOWN + BEAM','TAIL SPIN'],['BEAM','ATOMIC BREATH'],['II','PAUSE']
   ]:[
-    ['ARROWS / WASD','MOVE / JUMP'],['DOWN / S','GUARD SHOTS'],['Z','PUNCH HIGH'],['X','KICK LOW'],
-    ['DOWN + X','TAIL SWEEP'],['SPACE / C','ATOMIC BREATH'],['ESC / P','PAUSE']
+    ['ARROWS / WASD','MOVE / JUMP'],['DOWN / S / C','DUCK / GUARD'],['Z / J','PUNCH HIGH'],['X / K','KICK LOW'],
+    ['DOWN + SPACE','TAIL SPIN'],['SPACE / L','ATOMIC BREATH'],['ESC / P','PAUSE']
   ];
   lines.forEach(([key,value],i)=>{print(key,31,58+i*16,aqua);print(value,170,58+i*16)});
-  center('GUARD FACING THE SHOT.',178,gold);
-  center('MELEE HITS REFILL BEAM POWER.',191,blue);
+  center('HOLD TO SPIN EVEN IN MID-AIR.',178,gold);
+  lifeSprite(59,195,clockTick);
+  print('GRAB LIFE BEFORE IT FADES.',70,192,blue);
 }
 function meter(x,y,n,max,c) {
   for(let i=0;i<20;i++){
@@ -223,6 +224,16 @@ function drawBattle() {
   for(const e of G.foes)enemySprite(e);
   if(b && (G.mode!=='clear'||G.age<43&&G.age%6<3))bossSprite(b);
   heroSprite(p);
+  for(const drop of G.drops) {
+    if(drop.age>=240 && drop.age%10>=6)continue;
+    const x=round(drop.x-G.camera),y=round(drop.y);
+    lifeSprite(x,y,drop.age);
+    if(drop.age%24<9){
+      const u=x+((drop.age%48<24)?-7:7);
+      rect(u-2,y-6,5,1,gold);
+      rect(u,y-8,1,5,white);
+    }
+  }
   if(p.block) {
     const x=round(p.x-G.camera)+20*p.dir;
     rect(x,p.y-41,2,33,aqua);
@@ -234,11 +245,13 @@ function drawBattle() {
   hud();
   if(G.mode==='fight') {
     if(G.banner) {
-      box(32,45,256,24,red);center(l.enrage,54,gold);
+      box(32,38,256,23,red);center(l.enrage,46,gold);
     } else if(G.tick<118 && !b) {
-      box(56,61,208,42);
-      center(l.area,70,gold);
-      center(G.midway?'CHECKPOINT':'DESTROY '+l.guns.length+' GUNS',85);
+      const objective=G.midway?'CHECKPOINT':'DESTROY '+l.guns.length+' GUNS';
+      const width=(l.area.length+objective.length+3)*8;
+      box(148-width/2,38,width+24,23);
+      print(l.area,160-width/2,46,gold);
+      print(objective,160+width/2-objective.length*8,46);
     } else if(!b && G.tick%80<54) {
       if(l.guns[G.gun]-p.x<120) {
         const u=round(l.guns[G.gun]-G.camera);
@@ -293,20 +306,23 @@ function gameTick() {
   if(pressed('pause')) {
     if(G.mode==='fight'||G.mode==='pause')pause();
     else if(['help','confirm','map'].includes(G.mode))title();
-    else if(G.mode==='intro')resume();
+    else if(G.mode==='intro')G.fastIntro=true;
   } else if(G.mode==='fight'){
     // Keep a short button tap through the two or three impact frames.
     if(G.hitStop>0) {G.hitStop--;tapped.delete('mute');return}
     fightTick();
   }
   else if(G.mode==='intro') {
-    if(G.age>120||pressed('start')||pressed('punch')||pressed('beam'))resume();
+    if(pressed('start')||pressed('punch')||pressed('beam'))G.fastIntro=true;
+    enterBoss();
   } else {
     if(G.mode==='clear'){
       G.p.y=Math.min(FLOOR,G.p.y+3);
       G.tick++;particles();
       if(G.age<48&&G.age%6===1) {
-        burst(G.boss.x+Math.sin(G.age*3)*23,G.boss.y-33+Math.cos(G.age)*27,2);
+        const x=G.boss.x+Math.sin(G.age*3)*23,y=G.boss.y-33+Math.cos(G.age)*27;
+        if(G.age%12===1)wreck(x,y);
+        else burst(x,y,2);
         sound('boom');
       }
       if(G.age===48)G.fx=[];

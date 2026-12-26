@@ -31,7 +31,7 @@ function surface(w,h) {
   return g;
 }
 const images = {};
-const sheets = ['dragon','flying-dragon','dimetrodon','pterodactyl','robot2','alient-monster','squid','swamp-monster'];
+const sheets = ['dragon','flying-dragon','dimetrodon','pterodactyl','robot2','alient-monster','squid','swamp-monster','nes-misc'];
 const art = ['tank','explosion','turret','xiliens','spires','rock','ruins','godzilla-eyes'];
 function loadImage(name) {
   return new Promise((done,fail) => {

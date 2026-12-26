@@ -11,26 +11,30 @@ Head right and knock out each gun. Destroying a gun restores life and power. A b
 | Choose and start | Arrows and Enter | Tap a choice or use Select and Start |
 | Walk | Left / Right or A / D | Left / Right |
 | Jump | Up or W | Up |
-| Guard | Hold Down or S | Hold Down |
-| Punch high | Z | Punch |
-| Kick low | X | Kick |
-| Tail sweep | Down + X | Down + Kick |
-| Atomic breath | Space or C | Beam |
+| Duck and guard | Hold Down, S or C | Hold Down |
+| Punch high | Z or J | Punch |
+| Kick low | X or K | Kick |
+| Tail spin | Hold Down, S or C and press Space or L | Down + Beam |
+| Atomic breath | Space or L | Beam |
 | Pause | P or Escape | Pause icon |
 | Sound | M | Speaker icon or Mute |
 
-Hold punch or kick to repeat. Atomic breath costs half the power meter. Melee hits and blocks recharge it faster. You can change directions and jump by sliding your thumb across the pad.
+For an aerial spin, jump, then hold Down and press Space before landing. On a phone, slide your thumb from Up to Down and press Beam with the other thumb. Hold both controls to keep spinning. You can also jump during a spin.
+
+Hold punch or kick to repeat. Atomic breath costs half the power meter. Melee hits and blocks recharge it faster. Tail spins cost no power.
+
+Every third regular enemy you defeat drops a spinning life capsule. Touch it within five seconds to recover up to six life points. It blinks for the last second. Guns restore health directly.
 
 After Tokyo Bay, choose the order of the three outer worlds. Thalassa adds eight life points, Viridia accelerates beam recharge and Pyros adds one damage point to melee hits. Clear all three to open the Lunar Citadel.
 
-Continue and Retry use the last checkpoint. The game saves on world selection, at stage entry, after the second gun on longer stages and before each boss. The browser stores the checkpoint, sound setting and high score locally when storage is available. Ending the campaign clears its checkpoint.
+Continue and Retry use the last checkpoint. The game saves on world selection, at stage entry, after every second gun if any guns remain, and before each boss. The browser stores the checkpoint, sound setting and high score locally when storage is available. Ending the campaign clears its checkpoint.
 
 ## Artwork and sound
 
 The playable character uses `img/dragon.png` directly. The other monster sheets come from the supplied `img` folder. The title portrait, vehicles, gun, explosion and terrain pieces in `art` are local copies from the original Godzilla project. Sprite reference and credits are available in the [Monster of Monsters catalog at The Spriters Resource](https://www.spriters-resource.com/nes/godzillamom/). No game assets are loaded from that site at runtime.
 
-The title lettering, bitmap type, parallax scenes and star map are drawn in JavaScript. Sprite rectangles in `js/sprites.js` use the source sheets' doubled coordinates with pivots in game pixels. The local effects bank contains original sounds generated with Sound, trimmed and mixed to mono.
+The title lettering, bitmap type, parallax scenes and star map are drawn in JavaScript. Most sprite rectangles in `js/sprites.js` use doubled coordinates with pivots in game pixels. The ships, plant, explosions, machinery and life capsule in `img/nes-misc.png` use native resolution. The local effects bank contains original sounds generated with Sound, trimmed and mixed to mono.
 
 ## Optional regression test
 
-With Playwright Core and its Chromium browser installed, run `node godzilla2/tests/campaign.cjs` from the repository root. It plays all six routes with simulated inputs and checks every boss defeat, stage completion and ending.
+With Playwright Core and its Chromium browser installed, run `node godzilla2/tests/campaign.cjs` from the repository root. It plays all six routes with simulated inputs and checks boss entrances, stage completion, the ending, checkpoints, alternate keys, airborne spins and life drops.

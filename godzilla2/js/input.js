@@ -1,6 +1,7 @@
 'use strict';
 const keys={ArrowRight:'right',KeyD:'right',ArrowLeft:'left',KeyA:'left',ArrowUp:'up',KeyW:'up',
-  ArrowDown:'down',KeyS:'down',KeyZ:'punch',KeyX:'kick',KeyC:'beam',Space:'beam',
+  ArrowDown:'down',KeyS:'down',KeyC:'down',KeyZ:'punch',KeyJ:'punch',
+  KeyX:'kick',KeyK:'kick',Space:'beam',KeyL:'beam',
   Enter:'start',Escape:'pause',KeyP:'pause',KeyM:'mute'};
 const activeKeys=new Map(),tapped=new Set();
 const held=key=>[...activeKeys.values()].some(list=>list.includes(key));
