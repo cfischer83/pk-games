@@ -4,16 +4,45 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
 
-async function verify(browser) {
-  const page = await browser.newPage();
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+async function loadGame(page) {
   // Step the actual browser game one tick at a time without waiting for vsync.
   await page.addInitScript(() => { window.requestAnimationFrame = () => 0 });
   await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href);
   await page.waitForFunction(() => G.mode === 'title', null, {polling:50, timeout:5000});
+  await page.evaluate(()=>{muted=true});
+}
+async function verifyTouch(browser) {
+  const page = await browser.newPage({hasTouch:true,isMobile:true});
+  await loadGame(page);
+  const client=await page.context().newCDPSession(page);
+  const touch=(type,...touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  async function point(name,id) {
+    const r=await page.locator('[data-key='+name+']').boundingBox();
+    assert(r && r.width>0 && r.height>0,'Missing '+name+' button');
+    return {x:r.x+r.width/2,y:r.y+r.height/2,id};
+  }
+  for(const viewport of [{width:390,height:844},{width:820,height:380}]){
+    await page.setViewportSize(viewport);
+    await page.evaluate(()=>{newRun();G.schedule=[]});
+    const up=await point('up',0),spin=await point('tail',1);
+    await touch('touchStart',up);
+    await page.evaluate(()=>{for(let i=0;i<8;i++)gameTick()});
+    await touch('touchStart',up,spin);
+    assert(await page.evaluate(()=>{
+      for(let i=0;i<46;i++)gameTick();
+      return G.p.y<FLOOR && G.p.action==='tail' && G.p.age===13 && G.p.energy===100 && !held('down');
+    }),'Jump with held Spin failed');
+    await touch('touchEnd');
+    assert(await page.evaluate(()=>!held('tail') && !held('up')),'Touch release failed');
+  }
+  await page.close();
+}
+async function verify(browser) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await loadGame(page);
   const results = await page.evaluate(() => {
-    muted = true;
     const runs = [];
     function tick(...keys) {
       for (const key of keys) if (!held(key)) tapped.add(key);
@@ -63,9 +92,20 @@ async function verify(browser) {
         if(G.id!==id || G.p.hp<=0 || G.gun!==level().guns.length || G.boss.hp>0)
           throw Error('Invalid clear in '+level().name);
         for(let j=0;j<60;j++) tick();
+        if(id===4 && !runs.length) {
+          for(let j=60;j<144;j++) tick();
+        } else tick('start');
+      }
+      expect('finale');
+      const score=G.score;
+      if(!runs.length){
+        for(let j=0;j<finaleLength;j++)tick();
+      } else {
+        for(let j=0;j<60;j++)tick();
         tick('start');
       }
       expect('end');
+      if(G.score!==score)throw Error('Final score changed during ending');
       if(checkpoint) throw Error('Completed game still has a checkpoint');
       runs.push({route:order.map(id=>levels[id].name).join(' / '), score:G.score});
       tick('start');
@@ -112,14 +152,43 @@ async function verify(browser) {
     check(!G.drops.length,'Life dropped too soon');
     kill();
     check(G.drops.length===1,'Missing life pickup');
-    for(let i=0;i<299;i++)updateDrops();
+    for(let i=0;i<299;i++){
+      updateDrops();
+      check(G.drops[0].y===FLOOR-38,'Capsule moved away from chest height');
+    }
     check(G.drops.length===1,'Pickup expired early');
     updateDrops();
     check(!G.drops.length,'Pickup did not expire');
     kill();kill();kill();
     p.x=150;p.hp-=9;
-    for(let i=0;i<60;i++)updateDrops();
+    updateDrops();
     check(p.hp===p.max-3 && !G.drops.length,'Pickup should heal once on contact');
+    kill();kill();kill();
+    p.action='tail';p.y=FLOOR-64;
+    updateDrops();
+    check(G.drops.length===1,'Collected while jumping clear of capsule');
+    p.y=FLOOR-20;
+    updateDrops();
+    check(p.hp===p.max && !G.drops.length,'Air spin missed capsule or overfilled life');
+    kill();kill();kill();
+    p.y=FLOOR;
+    updateDrops();
+    check(p.hp===p.max && !G.drops.length && G.fx.at(-1).str==='LIFE FULL','Missed full-life pickup');
+    p.y=FLOOR-42;p.hp=1;
+    hurtPlayer(4,120);
+    const x=p.x, tick=G.tick;
+    check(G.mode==='dying' && !p.hp,'Missing defeat animation');
+    for(let i=1;i<300;i++){
+      tapped.add('start');
+      gameTick();
+      check(G.mode==='dying' && G.tick===tick && p.x===x && p.hurt===9,'Death pose changed');
+      if(i===18)check(p.y===FLOOR-42 && G.fx.some(f=>f.kind==='blast'),'Missing freeze or explosions');
+      if(i===150)check(p.y>FLOOR-42 && p.y<FLOOR+65,'Missing sinking animation');
+    }
+    gameTick();
+    check(G.mode==='lost' && p.y>=FLOOR+65 && !G.fx.length,'Defeat did not finish cleanly');
+    tapped.add('start');gameTick();
+    check(G.mode==='fight' && G.p.hp===G.p.max,'Retry failed');
     for(let id=0;id<levels.length;id++){
       startField(id,true);
       const boss=G.boss;
@@ -142,6 +211,6 @@ async function verify(browser) {
 }
 (async () => {
   const browser = await chromium.launch();
-  try { await verify(browser) }
+  try { await verify(browser);await verifyTouch(browser) }
   finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 });

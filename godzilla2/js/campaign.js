@@ -181,8 +181,27 @@ function finishStage() {
   sound('roar');
 }
 function defeat() {
-  G.p.hp=0;G.p.action='';G.p.hurt=9;G.p.inv=0;
-  G.shots=[];
-  mode('lost');
+  Object.assign(G.p,{hp:0,action:'',hurt:9,inv:0,guard:false,block:0,moving:false,vy:0});
+  G.shots=[];G.drops=[];G.fx=[];G.warning=null;G.flash=0;G.shake=0;G.hitStop=0;
+  G.sinkFrom=G.p.y;
+  G.nextBlast=1;
+  mode('dying');
   sound('fall');
+}
+function sinkPlayer() {
+  // Hold the same pose even on an airborne defeat. Finish below the floor
+  // with enough time for the last explosion to fade before the retry menu.
+  const p=G.p;
+  const height=hurtFrames[1][3]/2;
+  p.y=G.sinkFrom+(FLOOR+height-G.sinkFrom)*clamp((G.age-18)/258,0,1);
+  particles();
+  if(G.age===G.nextBlast && G.age<270) {
+    const top=p.y-height;
+    const y=top+Math.random()*Math.min(height-4,FLOOR-top);
+    const x=p.x+p.dir*(Math.random()*19-(p.y-y<32?14:8));
+    burst(x,y);
+    sound('pop');
+    G.nextBlast+=6+Math.floor(Math.random()*13);
+  }
+  if(G.age>=300)mode('lost');
 }

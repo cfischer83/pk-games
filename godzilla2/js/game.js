@@ -20,7 +20,7 @@ function updateMenu() {
   const battle=G.mode==='fight';
   document.querySelector('#start').textContent=battle?'Pause':'Start';
   document.querySelector('#select').textContent=battle?(muted?'Unmute':'Mute'):'Select';
-  cabinet.classList.toggle('playing',['fight','intro','pause','lost','clear'].includes(G.mode));
+  cabinet.classList.toggle('playing',['fight','intro','pause','dying','lost','clear'].includes(G.mode));
   menu.replaceChildren();choices=[];extras=[];
   function control(label,x,y,w,h,fn,index) {
     const el=document.createElement(label==='Games home'?'a':'button');
@@ -85,16 +85,19 @@ function updateMenu() {
       item('TITLE SCREEN',160,title,114,25);
       break;
     case 'clear':
-      item(G.id===4?'THE END':'STAR MAP',168,afterClear,128,30);
+      item(G.id===4?'ENDING':'STAR MAP',168,afterClear,128,30);
+      break;
+    case 'finale':
+      control('Skip ending',0,0,W,H,skipFinale);
       break;
     case 'end':
-      item('TITLE SCREEN',197,title,114,28);
+      item('TITLE SCREEN',220,title,114,28);
       break;
   }
 }
 function afterClear(){
   if(G.age<48)return;
-  if(G.id===4)mode('end');else openMap();
+  if(G.id===4)mode('finale');else openMap();
 }
 function drawMenu(){
   if(G.mode==='clear' && G.age<48)return;
@@ -164,7 +167,7 @@ function help() {
   center('BREAK THE GUNS. DEFEAT THE BOSS.',35);
   const lines=mobile?[
     ['D-PAD','WALK / JUMP'],['HOLD DOWN','GUARD SHOTS'],['PUNCH','STRIKE HIGH'],['KICK','STRIKE LOW'],
-    ['DOWN + BEAM','TAIL SPIN'],['BEAM','ATOMIC BREATH'],['II','PAUSE']
+    ['SPIN','TAIL SPIN'],['BEAM','ATOMIC BREATH'],['II','PAUSE']
   ]:[
     ['ARROWS / WASD','MOVE / JUMP'],['DOWN / S / C','DUCK / GUARD'],['Z / J','PUNCH HIGH'],['X / K','KICK LOW'],
     ['DOWN + SPACE','TAIL SPIN'],['SPACE / L','ATOMIC BREATH'],['ESC / P','PAUSE']
@@ -221,9 +224,12 @@ function drawBattle() {
     if(G.id===4)for(let y=37;y<205;y+=6)rect(x,y,1,2,c);
   }
   breathSprite(p);
-  for(const e of G.foes)enemySprite(e);
+  for(const e of G.foes)if(e.hp>0)enemySprite(e);
   if(b && (G.mode!=='clear'||G.age<43&&G.age%6<3))bossSprite(b);
-  heroSprite(p);
+  if(G.mode==='dying') {
+    ctx.beginPath();ctx.rect(0,0,W,FLOOR);ctx.clip();
+  }
+  if(G.mode!=='lost')heroSprite(p);
   for(const drop of G.drops) {
     if(drop.age>=240 && drop.age%10>=6)continue;
     const x=round(drop.x-G.camera),y=round(drop.y);
@@ -291,11 +297,8 @@ function draw(){
       break;
     case 'help':rect(0,0,W,H,black); help();break;
     case 'map':showMap();break;
-    case 'end':
-      drawTitle(clockTick);
-      center('THE EARTH IS SAFE',177,aqua);
-      center('FINAL SCORE '+digits(G.score),220,blue);
-      break;
+    case 'finale':drawFinale(G.age);break;
+    case 'end':drawFinale(finaleLength+G.age);break;
     default:drawBattle();
   }
   drawMenu();
@@ -303,7 +306,9 @@ function draw(){
 function gameTick() {
   G.age++;clockTick++;
   if(pressed('mute'))toggleSound();
-  if(pressed('pause')) {
+  if(G.mode==='dying')sinkPlayer();
+  else if(G.mode==='finale')finaleTick();
+  else if(pressed('pause')) {
     if(G.mode==='fight'||G.mode==='pause')pause();
     else if(['help','confirm','map'].includes(G.mode))title();
     else if(G.mode==='intro')G.fastIntro=true;
@@ -326,6 +331,7 @@ function gameTick() {
         sound('boom');
       }
       if(G.age===48)G.fx=[];
+      if(G.id===4 && G.age>=144)afterClear();
     }
     const step=pressed('down')||pressed('right')?1:pressed('up')||pressed('left')?-1:0;
     if(step&&choices.length>1) {

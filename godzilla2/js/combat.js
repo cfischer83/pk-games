@@ -15,23 +15,18 @@ function wreck(x,y){
 }
 function dropLife(e){
   if(++G.kills%3!==0)return;
-  G.drops.push({x:e.x,y:e.y-e.h/2,vy:-2.1,age:0});
+  G.drops.push({x:e.x,y:FLOOR-38,age:0});
 }
 function updateDrops(){
   const p=G.p;
   G.drops=G.drops.filter(drop=>{
-    if(++drop.age>=300 || drop.x<G.camera-8)return false;
-    drop.vy+=.13;
-    drop.y+=drop.vy;
-    if(drop.y>=FLOOR-9) {
-      drop.y=FLOOR-9;
-      drop.vy=drop.vy>1 ? -drop.vy*.4 : 0;
-    }
-    if(drop.age<12 || p.hp>=p.max || Math.abs(drop.x-p.x)>19 ||
-       drop.y<p.y-heroHeight(p)-7 || drop.y>p.y+7)return true;
+    if(drop.x<G.camera-8)return false;
+    // Test even the spawn and final frames, including the capsule's edges.
+    if(Math.abs(drop.x-p.x)>24 || drop.y<p.y-heroHeight(p)-7 || drop.y>p.y+7)
+      return ++drop.age<300;
     const gain=Math.min(6,p.max-p.hp);
     p.hp+=gain;
-    popup('LIFE +'+gain,drop.x,p.y-69,aqua);
+    popup(gain?'LIFE +'+gain:'LIFE FULL',clamp(drop.x,G.camera+38,G.camera+W-38),p.y-69,aqua);
     sound('select');
     return false;
   });
@@ -187,7 +182,7 @@ function updateHero(){
   if(p.jump)p.jump--;
   if(p.queue)p.queue--;
   const down=held('down'), dx=Number(held('right'))-Number(held('left'));
-  for (const key of ['punch','kick','beam']) if(pressed(key)){
+  for (const key of ['punch','kick','beam','tail']) if(pressed(key)){
     // Record the chord when pressed, even if a previous attack is ending.
     p.next=key==='beam' && (down || pressed('down'))?'tail':key;
     p.queue=9;
@@ -204,7 +199,7 @@ function updateHero(){
     if(!p.action) {
       p.guard=down;
       const key=p.queue?p.next:held('punch')?'punch':held('kick')?'kick':
-        down && held('beam')?'tail':'';
+        held('tail') || down && held('beam')?'tail':'';
       if(key==='beam') {
         if(p.energy>=50)beginAction(p,key);
         else {p.queue=0;G.flash=28;sound('guard')}
@@ -365,8 +360,8 @@ function fightTick() {
   if(G.mode!=='fight')return;
   if(G.boss) updateBoss(G.boss);
   else {
+    updateDrops();
     updateFoes();
-    if(G.mode==='fight')updateDrops();
   }
   if(G.mode==='fight')advanceShots();
 }

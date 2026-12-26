@@ -29,8 +29,9 @@ button, a { position:absolute; padding:0; border:0; color:inherit; background:no
   border-radius:50%; width:47%; height:47%; background:#be2134; box-shadow:inset 0 -5px #6c1023,inset 0 3px #ff6570,0 0 0 4px #282934;
   font:900 calc(var(--size) * .088) monospace; text-shadow:0 2px #450519; text-transform:uppercase;
 }
-#actions [data-key=beam] { left:23%; top:1%; background:#165bae; box-shadow:inset 0 -5px #123369,inset 0 3px #43bfff,0 0 0 4px #282934; }
-[data-key=punch] { right:0; bottom:3%; }
+#actions [data-key=beam] { left:0; top:0; background:#165bae; box-shadow:inset 0 -5px #123369,inset 0 3px #43bfff,0 0 0 4px #282934; }
+#actions [data-key=tail] { right:0; top:0; background:#08746a; box-shadow:inset 0 -5px #08443e,inset 0 3px #54fce4,0 0 0 4px #282934; }
+[data-key=punch] { right:0; bottom:0; }
 [data-key=kick] { left:0; bottom:0; }
 #actions button.active { transform:translateY(3px); filter:brightness(1.5); }
 #switches { display:none; }
