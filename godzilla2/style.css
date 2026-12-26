@@ -1,13 +1,14 @@
 * { box-sizing: border-box; touch-action: none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
-body { margin:0; overflow:hidden; background:#000; color:#fff; }
+html, body { margin:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none; background:#000; color:#fff; }
+body { position:absolute; max-width:100%; max-height:100%; -webkit-text-size-adjust:100%; }
 main {
-  position:fixed; inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  position:absolute; inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display:grid; place-items:center; container-type:size;
 }
 #display { width:min(100cqw,133.333cqh); aspect-ratio:4/3; position:relative; }
 canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
 #status { position:absolute; inset:45% 5% auto; font: bold 14px monospace; text-align:center; }
-button, a { position:absolute; padding:0; border:0; color:inherit; background:none; cursor:pointer; }
+button, a { position:absolute; padding:0; border:0; color:inherit; background:none; cursor:pointer; -webkit-appearance:none; appearance:none; -webkit-user-drag:none; }
 :focus-visible { outline:2px solid #fff; }
 #pad, #actions { display:none; position:absolute; width:var(--size); height:var(--size); }
 #pad { left:5%; }
@@ -35,8 +36,8 @@ button, a { position:absolute; padding:0; border:0; color:inherit; background:no
 [data-key=kick] { left:0; bottom:0; }
 #actions button.active { transform:translateY(3px); filter:brightness(1.5); }
 #switches { display:none; }
-@media (orientation:portrait) {
-  .touch {
+@container (orientation:portrait) {
+  .touch > * {
     --size:min(42cqw,30cqh,230px);
     --screen:min(75cqw,59cqh);
     --gap:calc(100cqh - var(--screen) - var(--size));
@@ -57,9 +58,9 @@ button, a { position:absolute; padding:0; border:0; color:inherit; background:no
   }
   #switches button:active::before { background:#d42a44; }
 }
-@media (orientation:landscape) {
+@container (orientation:landscape) {
   .touch.playing :is(#pad,#actions) { display:block; }
-  .touch.playing { --size:min(21cqw,47cqh,195px); }
+  .touch.playing > * { --size:min(21cqw,47cqh,195px); }
   .touch.playing :is(#pad,#actions) { bottom:max(6%,calc(36cqh - var(--size) / 2)); }
   .touch.playing #display { align-self:center; width:min(55cqw,133.333cqh); }
   #pad { left:calc((100% - min(55cqw,133.333cqh) - 2 * var(--size)) / 4); }

@@ -13,16 +13,42 @@ async function loadGame(page) {
 }
 async function verifyTouch(browser) {
   const page = await browser.newPage({hasTouch:true,isMobile:true});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
   await loadGame(page);
   const client=await page.context().newCDPSession(page);
   const touch=(type,...touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await page.evaluate(()=>{
+    window.nativeTouches=[];
+    for(const name of ['touchstart','touchmove'])window.addEventListener(name,e=>{
+      if(!e.defaultPrevented)window.nativeTouches.push(name);
+    });
+    newRun();G.schedule=[];
+  });
   async function point(name,id) {
     const r=await page.locator('[data-key='+name+']').boundingBox();
     assert(r && r.width>0 && r.height>0,'Missing '+name+' button');
     return {x:r.x+r.width/2,y:r.y+r.height/2,id};
   }
-  for(const viewport of [{width:390,height:844},{width:820,height:380}]){
+  const portrait={width:390,height:844},landscape={width:820,height:380};
+  let initial;
+  for(const viewport of [portrait,landscape,portrait]){
     await page.setViewportSize(viewport);
+    await page.waitForFunction(({width,height})=>{
+      const r=cabinet.getBoundingClientRect();
+      return r.width===width && r.height===height && visualViewport.scale===1 &&
+        !activeKeys.size && !cabinet.querySelector('.active');
+    },viewport,{polling:25,timeout:2000});
+    if(initial)await touch('touchEnd');
+    const centers={};
+    for(const key of ['up','down','left','right','beam','tail','punch','kick']){
+      const center=centers[key]=await point(key,0);
+      await touch('touchStart',center);
+      assert(await page.evaluate(k=>held(k) && activeKeys.size===1,key),'Misaligned '+key);
+      await touch('touchEnd');
+    }
+    if(initial && viewport===portrait)assert.deepEqual(centers,initial);
+    initial??=centers;
     await page.evaluate(()=>{newRun();G.schedule=[]});
     const up=await point('up',0),spin=await point('tail',1);
     await touch('touchStart',up);
@@ -34,7 +60,17 @@ async function verifyTouch(browser) {
     }),'Jump with held Spin failed');
     await touch('touchEnd');
     assert(await page.evaluate(()=>!held('tail') && !held('up')),'Touch release failed');
+    // Rotate mid-press. A stale capture must not steer or attack after rotation.
+    await touch('touchStart',centers.left);
+    await touch('touchStart',centers.left,spin);
+    await touch('touchMove',{...centers.left,x:centers.left.x-12},{...spin,x:spin.x+12});
+    assert(await page.evaluate(()=>held('left') && held('tail') && visualViewport.scale===1));
   }
+  await touch('touchEnd');
+  assert.deepEqual(await page.evaluate(()=>window.nativeTouches),[]);
+  assert(await page.evaluate(()=>['gesturestart','gesturechange','selectstart','contextmenu'].every(
+    name=>!pad.dispatchEvent(new Event(name,{bubbles:true,cancelable:true})))));
+  assert.deepEqual(errors,[]);
   await page.close();
 }
 async function verify(browser) {
