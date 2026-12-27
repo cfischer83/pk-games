@@ -1,6 +1,6 @@
 // The painted scenes shared by the story and the title screen: which pictures they use, and The Tower on fire.
 export const DIR = 'img/story2/';
-export const DAY = ['day_sky', 'day_far', 'day_mid', 'day_near', 'tower_day'], RUIN = ['ruin_sky', 'ruin_far', 'ruin_mid', 'ruin_near', 'tower_ruin'], SKY = ['map_robo', 'map_robo_lights'];
+export const DAY = ['day_sky', 'day_far', 'day_mid', 'day_near', 'tower_day'], RUIN = ['ruin_sky', 'ruin_clouds', 'ruin_far', 'ruin_mid', 'ruin_near', 'tower_ruin'], SKY = ['map_robo', 'map_robo_lights'];
 // middle of the deck and its width, in the paintings' own pixels
 const DECK = { tower_day: [550, 1010, 690], tower_ruin: [551, 760, 690] };
 export async function loadEnv(f) { try { f.env = await (await fetch(DIR + 'env.json')).json(); } catch { f.env = {}; } }
@@ -17,7 +17,7 @@ export function burning(f, x, y, s, o = {}) {
   tower(f, 'tower_ruin', x, y, s, { d, fog: o.fog }); f.fire(x + 200 * u, y + 66 * u, 150 * u, 210 * u, { seed: 19, wind: 0.2, detail: 1.3, foot: 0.12, d, a });
 }
 export function ruins(f, t, { cam = [0, 0], z = 1, tx = 60, ty = -108, ts = 0.62, near = true, robo = true } = {}) {
-  f.cam = { x: cam[0], y: cam[1], z }; f.img('ruin_sky', 0, -30, { d: 0.12, s: 1 }); if (robo) f.planet(...(([x, y, k]) => [x, y, 150 * k])(f.place(-390, -196, 0.16)), { map: 'map_robo', lamps: 'map_robo_lights', light: [0.75, -0.5, 0.1], rim: [1, 0.4, 0.2, 0.7], spin: 0.2 + t * 0.0012, tilt: 0.25, dark: 0.16, night: 0.9, a: 0.9 });
+  f.cam = { x: cam[0], y: cam[1], z }; f.img('ruin_sky', 0, -30, { d: 0.12, s: 1 }); if (robo) f.planet(...(([x, y, k]) => [x, y, 150 * k])(f.place(-390, -196, 0.16)), { map: 'map_robo', lamps: 'map_robo_lights', light: [0.75, -0.5, 0.1], rim: [1, 0.4, 0.2, 0.7], spin: 0.2 + t * 0.0012, tilt: 0.25, dark: 0.16, night: 0.9, a: 0.9 }); f.img('ruin_clouds', 0, -30, { d: 0.14, s: 1 });
   f.band(150, 420, [0.9, 0.24, 0.06, 0], [0.9, 0.24, 0.06, 0.34]); f.img('ruin_far', 0, 190, { d: 0.26, fog: [0.45, 0.14, 0.08, 0.22] }); burning(f, tx, ty, ts, { d: 0.36, fog: [0.42, 0.13, 0.08, 0.12] });
   f.smoke(-470, 330, 620, 520, { seed: 21, wind: 0.34, base: 0.12, top: 0.5, d: 0.45, a: 0.9, glow: 0.9, hue: [0.34, 0.28, 0.34, 1] }); f.fire(-470, 340, 170, 170, { seed: 31, d: 0.45, speed: 1.5 }); f.smoke(500, 350, 560, 470, { seed: 44, wind: 0.36, base: 0.12, top: 0.5, d: 0.5, a: 0.9, glow: 0.9, hue: [0.30, 0.25, 0.31, 1] }); f.fire(500, 350, 130, 130, { seed: 37, d: 0.5, speed: 1.6 }); f.img('ruin_mid', 0, 214, { d: 0.5, fog: [0.3, 0.09, 0.07, 0.1] });
   if (near) f.img('ruin_near', 0, 268, { d: 0.95 }); f.embers({ drift: 46, a: 0.9 });

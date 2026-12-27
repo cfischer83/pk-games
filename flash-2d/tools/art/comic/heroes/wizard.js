@@ -1,9 +1,8 @@
 // The wizard, waist up with his sleeves spread, traced by eye from the Issue 16 cover. His face is lost in the hood, his
 // robe falls straight instead of ending in the splash, and his hands carry the energy he fires in the game.
-import { fromShapes, blob, curve, rng } from '../ink.js';
-import { space } from './kit.js';
-export const REF = 'refs/issue16_keenara_wizard.jpg'; const Z = 2.9, S = space(305, 925, Z), W = 720 * Z, H = 420 * Z;
-export const shapes = {
+import { C, part } from './palette.js';
+import { rng } from '../ink.js';
+const shapes = {
   face: [[683, 988, 1], [692, 1004], [705, 1017], [712, 1036], [709, 1060], [701, 1079], [684, 1096], [668, 1080], [657, 1058], [652, 1037], [659, 1020], [672, 1007]],
   hood: [[661, 936, 1], [673, 948], [685, 965], [696, 985], [711, 1000], [725, 1013], [730, 1032], [726, 1060], [724, 1084], [712, 1106], [684, 1116, 1], [652, 1106], [632, 1086], [628, 1060], [625, 1036], [630, 1015], [646, 992], [655, 966]],
   sleeveL: [[634, 1080, 1], [614, 1077], [600, 1076], [586, 1088], [570, 1095], [555, 1093], [545, 1080], [533, 1066], [510, 1060], [480, 1060], [455, 1062], [430, 1066], [412, 1084, 1], [430, 1087], [446, 1093], [459, 1108], [468, 1130], [470, 1155], [462, 1182], [450, 1220], [434, 1276, 1], [456, 1256], [476, 1230], [491, 1204], [511, 1175], [530, 1147], [546, 1130], [570, 1133], [598, 1128], [624, 1112, 1]],
@@ -18,7 +17,7 @@ export const shapes = {
   sashL: [[626, 1216, 1], [612, 1230], [600, 1238], [590, 1230], [582, 1216], [570, 1210], [555, 1216, 1], [564, 1204], [580, 1203], [592, 1212], [600, 1224], [612, 1218]],
   robe: [[624, 1226, 1], [606, 1256], [592, 1296], [584, 1350, 1], [748, 1350, 1], [738, 1300], [718, 1256], [695, 1226, 1]],
 };
-export const lines = [
+const lines = [
   ['hood', [[661, 940], [664, 966], [676, 990]]], ['hood', [[636, 1030], [638, 1056], [646, 1082]]], ['hood', [[722, 1024], [718, 1052], [712, 1080]]], ['hood', [[668, 1100], [684, 1106], [700, 1098]]],
   ['sleeveL', [[499, 1061], [503, 1074]]], ['sleeveL', [[530, 1066], [518, 1078], [513, 1092]]], ['sleeveL', [[506, 1112], [509, 1140], [500, 1172], [482, 1212]]], ['sleeveL', [[548, 1092], [536, 1106], [526, 1126]]], ['sleeveL', [[572, 1110], [590, 1112], [612, 1104]]], ['sleeveL', [[556, 1114], [560, 1124], [558, 1132]]],
   ['sleeveR', [[790, 1140], [795, 1152], [800, 1162]]], ['sleeveR', [[846, 1170], [852, 1188], [862, 1206]]], ['sleeveR', [[812, 1090], [820, 1116], [818, 1148]]], ['sleeveR', [[760, 1092], [766, 1106], [782, 1118]]], ['sleeveR', [[740, 1100], [752, 1106], [762, 1118]]], ['sleeveR', [[846, 1076], [856, 1106], [854, 1140]]],
@@ -26,21 +25,15 @@ export const lines = [
   ['robe', [[646, 1236], [634, 1280], [630, 1350]]], ['robe', [[664, 1236], [664, 1290], [668, 1350]]], ['robe', [[682, 1236], [694, 1284], [704, 1350]]],
   ['handL', [[396, 1108], [402, 1126], [400, 1160]]], ['handL', [[412, 1100], [416, 1126], [414, 1154]]], ['handR', [[928, 1086], [930, 1108], [931, 1130]]], ['handR', [[914, 1088], [918, 1108], [919, 1128]]],
 ];
-export default () => fromShapes('wizard', W, H, Object.fromEntries(Object.entries(shapes).map(([k, p]) => [k, S.shape(p)])), lines.map(([a, p]) => S.line(p, a)));
-const CYAN = { base: '#24b6bf', shade: '#0b3a5a', hi: '#c9fffb' }, BONE = { base: '#dfe8ee', shade: '#5a6e92', hi: '#ffffff' };
-const P = l => l.map(S.at), oval = (g, x, y, a, b, f, r = 0) => { const [X, Y] = S.at([x, y]); g.fillStyle = f; g.beginPath(); g.ellipse(X, Y, a * Z, b * Z, r, 0, 7); g.fill(); };
-function look(g, t) {
-  const glow = (x, y, r, a, c = '90,240,255') => { const [X, Y] = S.at([x, y]), q = g.createRadialGradient(X, Y, 0, X, Y, r * Z); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.4, `rgba(${c},${a * 0.4})`); q.addColorStop(1, `rgba(${c},0)`); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(X - r * Z, Y - r * Z, r * 2 * Z, r * 2 * Z); g.restore(); };
-  // nothing in the hood but two eyes
-  blob(g, P([[683, 992], [704, 1019], [710, 1040], [702, 1074], [684, 1092], [666, 1074], [655, 1040], [662, 1019]]), '#03040a'); glow(670, 1044, 26, 0.55); glow(698, 1044, 26, 0.55);
-  blob(g, P([[659, 1036], [669, 1041], [679, 1049], [671, 1052], [663, 1047]]), '#d8ffff'); blob(g, P([[709, 1036], [699, 1041], [689, 1049], [697, 1052], [705, 1047]]), '#d8ffff');
-  const r = rng(12), bolt = (a, b, w, k = 0.3, n = 7) => { const p = []; for (let i = 0; i <= n; i++) { const u = i / n, d = Math.hypot(b[0] - a[0], b[1] - a[1]) * k * Math.sin(Math.PI * u) * (r() - 0.5); p.push([a[0] + (b[0] - a[0]) * u + (b[1] - a[1]) / 100 * d, a[1] + (b[1] - a[1]) * u - (b[0] - a[0]) / 100 * d]); } const q = P(p); for (const [m, c] of [[3.4, 'rgba(40,190,235,.35)'], [1.7, '#6ff2ff'], [0.7, '#ffffff']]) t.brush(q, q.map((_, i) => w * m * Z * (1 - 0.75 * i / n)), c); };
-  for (const [cx, cy] of [[394, 1240], [934, 1208]]) { glow(cx, cy, 78, 0.55); glow(cx, cy, 34, 0.9, '190,255,255'); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 + r(), l = 26 + r() * 30; bolt([cx, cy], [cx + Math.cos(a) * l, cy + Math.sin(a) * l], 1.5, 0.9); } oval(g, cx, cy, 15, 15, '#7ff4ff'); oval(g, cx, cy, 11, 11, '#e6ffff'); oval(g, cx - 2, cy - 2, 7, 7, '#ffffff'); }
-  for (const p of [[374, 1206], [391, 1212], [408, 1206], [431, 1184]]) bolt(p, [394, 1238], 1.1, 0.8, 5); for (const p of [[960, 1166], [943, 1176], [927, 1172], [904, 1152]]) bolt(p, [934, 1206], 1.1, 0.8, 5);
-}
-export const STYLE = { K: 0.85, seed: 6, light: [0.1, 0.72, 0.6], line: 5, cast: 2, featherStep: 10, rim: { dir: [-0.5, -0.8], color: '#ff9a4a', width: 9 }, forms: [
-  { areas: ['handL', 'handR'], z: 10, R: 34, ...BONE, black: -0.05, feather: 1.2 }, { areas: ['face'], z: 9, R: 40, solid: true, base: '#05060c', shade: '#000000', rim: 0 },
-  { areas: ['cuffL', 'cuffR'], z: 6, R: 60, solid: true, base: '#07090f', shade: '#000000', rim: 0, sheen: '#0f3a4c' }, { areas: ['hood'], z: 8, R: 90, ...CYAN, black: -0.05, feather: 2.2, groove: 1.4 },
-  { areas: ['sleeveL', 'sleeveR'], z: 7, R: 130, ...CYAN, black: -0.02, feather: 2.6, groove: 1.8 }, { areas: ['sashL', 'sashR', 'belt'], z: 6, R: 40, ...BONE, black: 0, feather: 1.2 },
-  { areas: ['torso'], z: 4, R: 170, ...CYAN, black: 0.05, feather: 2.6, groove: 1.8 }, { areas: ['robe'], z: 3, R: 170, ...CYAN, black: 0.05, feather: 2.6, groove: 1.8 },
-], extra: look };
+const CYAN = ['#2cbcc4', '#17879a'], mk = (p, c, d, more = {}) => ({ p, f: c[0], s: c[1], d, ...more }), L = (a, w = 2.8) => ({ lines: lines.filter(l => l[0] === a).map(l => [l[1], w]) }), s = shapes;
+export default { ref: 'refs/issue16_keenara_wizard.jpg', view: [305, 925, 1025, 1345], K: 2.2, line: 4, light: [0.25, -0.96], parts: [
+  mk(s.robe, CYAN, 0, { sh: [[[624, 1226], [606, 1256], [584, 1350], [612, 1350], [628, 1290], [646, 1232]], [[640, 1226], [700, 1226], [706, 1246], [660, 1250], [636, 1246]]], ...L('robe') }), mk(s.torso, CYAN, 0, { sh: [[[640, 1090], [716, 1096], [738, 1116], [722, 1130], [690, 1124], [660, 1130], [620, 1136], [592, 1134]], [[592, 1133], [628, 1217], [650, 1220], [636, 1180], [620, 1140]]], ...L('torso') }),
+  part(s.sashL, 'white', 4), part(s.sashR, 'white', 4), part(s.belt, 'white', 4), part(s.cuffL, 'black', 0, { f: '#0d2a3a' }), part(s.cuffR, 'black', 0, { f: '#0d2a3a' }),
+  mk(s.sleeveL, CYAN, 0, { sh: [[[434, 1276], [462, 1182], [470, 1150], [486, 1130], [510, 1128], [530, 1110], [570, 1118], [624, 1096], [624, 1112], [570, 1133], [546, 1130], [491, 1204]]], ...L('sleeveL') }), mk(s.sleeveR, CYAN, 0, { sh: [[[898, 1248], [876, 1182], [866, 1150], [846, 1140], [820, 1140], [796, 1118], [760, 1106], [716, 1098], [712, 1113], [755, 1120], [785, 1150], [806, 1175], [845, 1200], [880, 1231]]], ...L('sleeveR') }),
+  mk(s.hood, CYAN, 0, { sh: [[[625, 1036], [632, 1086], [684, 1116], [712, 1106], [726, 1060], [716, 1070], [700, 1098], [672, 1096], [650, 1070], [642, 1030], [650, 996], [634, 1010]]], ...L('hood') }), part(s.face, 'black', 0, { f: '#070810', w: 0.7 }),
+  part(s.handL, 'white', 4, { w: 0.85, ...L('handL', 2.2) }), part(s.handR, 'white', 4, { w: 0.85, ...L('handR', 2.2) }),
+  (g, t) => { const glow = (x, y, r, a, c = '90,240,255') => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.4, `rgba(${c},${a * 0.4})`); q.addColorStop(1, `rgba(${c},0)`); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
+    glow(670, 1044, 22, 0.45); glow(698, 1044, 22, 0.45); t.fill([[657, 1035, 1], [669, 1040], [680, 1050, 1], [671, 1053], [662, 1047]], '#dcffff'); t.fill([[711, 1035, 1], [699, 1040], [688, 1050, 1], [697, 1053], [706, 1047]], '#dcffff');
+    const r = rng(12), bolt = (a, b, w, k = 0.3, n = 7) => { const p = []; for (let i = 0; i <= n; i++) { const u = i / n, d = Math.hypot(b[0] - a[0], b[1] - a[1]) * k * Math.sin(Math.PI * u) * (r() - 0.5); p.push([a[0] + (b[0] - a[0]) * u + (b[1] - a[1]) / 100 * d, a[1] + (b[1] - a[1]) * u - (b[0] - a[0]) / 100 * d]); } for (const [m, c] of [[3.4, 'rgba(40,190,235,.35)'], [1.7, '#6ff2ff'], [0.7, '#ffffff']]) t.brush(p, p.map((_, i) => w * m * (1 - 0.75 * i / n)), c); };
+    for (const [x, y] of [[394, 1240], [934, 1208]]) { glow(x, y, 74, 0.5); glow(x, y, 32, 0.8, '190,255,255'); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + r(), l = 26 + r() * 28; bolt([x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], 1.5, 0.9); } t.dot(x, y, 15, 15, '#7ff4ff'); t.dot(x, y, 11, 11, '#e6ffff'); t.dot(x - 2, y - 2, 7, 7, '#ffffff'); } },
+] };

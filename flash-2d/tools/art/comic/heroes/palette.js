@@ -1,0 +1,3 @@
+// Flat colours shared by every figure: [fill, tone]. Tones stay close to the fill, so nothing turns murky.
+export const C = { white: ['#ffffff', '#cfd8ec'], grey: ['#b9bdc7', '#8f95a6'], black: ['#1a1823', '#1a1823'], blue: ['#2450e6', '#1836a8'], red: ['#ee2a30', '#b3161f'], brown: ['#a8703a', '#7c4f26'], steel: ['#d5dbe6', '#a4aec4'], steelDark: ['#9aa5bd', '#717d99'], rust: ['#b85630', '#8c3b22'], tan: ['#dd8f5c', '#b86f45'], teal: ['#1fa899', '#147a78'], pink: ['#e8456c', '#b22a52'], purple: ['#8a4fc4', '#6a37a0'], plum: ['#6d2a9c', '#521c7c'], lilac: ['#b18ae0', '#8d66c4'], rose: ['#f3b6c4', '#d98fa8'], gold: ['#f2b632', '#c08318'] };
+export const part = (p, c, d, more = {}) => ({ p, f: C[c][0], s: C[c][1], d, ...more });

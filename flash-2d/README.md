@@ -26,10 +26,10 @@ Keys and buttons can be changed under Options. The arrow keys, Enter, Esc and Ba
 - `js/sim/` the game itself: terrain, Flash, drones, the wizard. No drawing in here, so tests run it under Node.
 - `js/levels/` one file per level, listed in `index.js`. Add a level by writing a file like `level1.js` and adding it to the list. The pieces a level can use (loops, corkscrews, tubes, collapsing bridges, glass, walls to run up) are in `js/sim/track.js`.
 - `js/render/`, `js/scenes/` drawing, menus, options and the opening story.
-- `js/scenes/story.js` the story: shots, camera moves, text and timing. `js/render/film.js` draws it, including the fire, smoke and planets, which are live rather than painted.
+- `js/scenes/story.js` the story: shots, camera moves, text and timing. `js/render/film.js` draws it, including the fire, smoke and planets, which are live rather than painted. `decode.js` loads its pictures in the background so shot changes stay smooth.
 - `img/`, `audio/` finished art and sound. Both are made by scripts in `tools/`:
   - `npm run art` rebuilds the sprites (`tools/art/sprites/`), lettering, planets and icon.
-  - `tools/art/comic/` the comic-book art. `heroes/` holds one file per character: outlines placed by eye over the original drawing, plus colours and face details; `hero.js` lights, inks and colours them (`npx electron tools/canvas.mjs tools/art/comic/hero.js zean img/story2/zean_hero.webp`). Flash's pictures come from `trace.js`, which follows the lines of a digital drawing (kept in `data/`), and `figure.js`. `env/` paints the city and The Tower, `planets.js` the planets, `logo.js` the logo and name lettering.
+  - `tools/art/comic/` the comic-book art. `heroes/` holds one file per character: outlines placed by eye over the original drawing, plus flat colours. `flat.js` paints them (one colour and one light tone per part, clean ink outlines, no hatching) and `hero.js` saves the picture: `npx electron tools/canvas.mjs tools/art/comic/hero.js zean img/story2/zean_hero.webp`. Add `-` and a folder with the scans to also save a check picture against the drawing. `env/` paints the city, skies, prison and The Tower, `planets.js` the planets, `logo.js` the logo and name lettering.
   - `python3 tools/audio/compose.py <orchestra>` the score (build `tools/audio/orchestra.swift` first; needs a Mac with GarageBand)
   - `node tools/audio/sfx.mjs` sound effects
 - `tools/shot.mjs` screenshots of any scene; `tools/map.js` a map of the whole level; `tools/casual.mjs` how hard each section is for an average player.

@@ -1,29 +1,33 @@
 // The prisoners' march.   npx electron tools/canvas.mjs tools/art/comic/env/prison.js bg|people|front [draft]
 //   -> prison_bg (wall, emblem, searchlights), prisoners (the chained file, transparent), prison_front (fence and a gripping hand, transparent)
 import { setup, done, mix, hex, css, clamp, lerp, sstep, rng, noise2, hash2, rule, poly, brush, grain, spatter, atop, vgrad, rgrad, INK, curve } from './kit.js';
-import { draw as drawPerson } from './folk.js';
-import { fromShapes, finish } from '../ink.js';
+import { figure } from './march.js';
 import { heap, streak, field, paint } from './cloud.js';
 
-const CAST = [
-  { kind: 'wolf', s: 1.05, lean: 0.9, phase: 0.9, cloth: ['#4a4c5a', '#1d1e28'], hem: 190 }, { kind: 'rabbit', s: 0.88, lean: 1.45, phase: -0.5, scarf: 1, cloth: ['#5a5248', '#24201c'], hem: 120 },
-  { kind: 'bear', s: 1.12, bulk: 1.35, lean: 0.8, phase: 0.4, cloth: ['#3e4652', '#181c22'], hem: 110 }, { kind: 'fox', s: 0.95, lean: 1.0, phase: 1.1, hood: 1, hoodC: ['#5c4a46', '#261c1c'], cloth: ['#5c4a46', '#261c1c'], hem: 230 },
-  { kind: 'fox', s: 0.56, lean: 0.35, phase: -0.8, front: 1, cloth: ['#566070', '#222830'], hem: 150, black: 0.12 }, { kind: 'mouse', s: 0.78, lean: 1.1, phase: 0.7, cap: 1, cloth: ['#4c463e', '#1e1b18'], hem: 100 },
-  { kind: 'badger', s: 1.0, bulk: 1.18, lean: 1.0, phase: -0.9, pack: 1, cloth: ['#464a44', '#1b1d1a'], hem: 140 }, { kind: 'cat', s: 0.92, lean: 1.15, phase: 0.3, scarf: 1, scarfC: ['#3e4a5e', '#161c26'], cloth: ['#54484e', '#221c20'], hem: 200 },
-  { kind: 'deer', s: 1.08, lean: 0.7, phase: 1.2, cloth: ['#4a4438', '#1e1b16'], hem: 130 },
-  { kind: 'wolf', s: 0.98, lean: 1.5, phase: 0.6, hood: 1, cloth: ['#44403c', '#1b1917'], hem: 240, fur: ['#9a9aa2', '#3a3a46'] },
-  { kind: 'fox', s: 0.97, lean: 0.85, phase: 1.0, cap: 1, cloth: ['#3e4a4c', '#171d1e'], hem: 150, fur: ['#7e5a48', '#33221e'] }, { kind: 'mouse', s: 0.74, lean: 1.25, phase: 0.2, cloth: ['#585048', '#24201c'], hem: 170 },
+const CAST = [ // gap = distance to the next figure
+  { kind: 'wolf', H: 890, b: 0.88, lean: 0.95, phase: 0.9, wear: 'coat', tail: 'lean', fur: '#1c1d28', cloth: '#171a26', gap: 300 },
+  { kind: 'rabbit', H: 640, b: 0.95, lean: 1.5, phase: -0.5, wear: 'robe', scarf: 1, tail: 'puff', fur: '#27252c', cloth: '#1d1b1e', gap: 330 },
+  { kind: 'bear', H: 930, b: 1.5, lean: 0.85, phase: 0.4, wear: 'tunic', belly: 0.03, fur: '#201914', cloth: '#151b1e', gap: 350 },
+  { kind: 'fox', H: 770, b: 0.84, lean: 1.0, phase: 0.8, wear: 'robe', hood: 1, tail: 'brush', fur: '#2c1a15', cloth: '#1c181c', hoodC: '#221c22', gap: 215 },
+  { kind: 'fox', H: 410, b: 0.9, lean: 0.3, phase: -0.6, wear: 'tunic', front: 1, tail: 'brush', fur: '#3a2218', cloth: '#1a2030', face: '#46301f', gap: 270 },
+  { kind: 'mouse', H: 560, b: 0.82, lean: 1.1, phase: 0.7, wear: 'coat', cap: 1, tail: 'thin', fur: '#26242c', cloth: '#1b1a1a', gap: 300 },
+  { kind: 'stag', H: 900, b: 1.0, lean: 0.72, phase: -0.9, wear: 'coat', cloak: 1, tail: 'puff', fur: '#271c15', cloth: '#18191e', gap: 330 },
+  { kind: 'badger', H: 690, b: 1.36, lean: 1.05, phase: 0.5, wear: 'coat', pack: 1, belly: 0.02, fur: '#17171d', cloth: '#1a1c1a', gap: 300 },
+  { kind: 'cat', H: 750, b: 0.76, lean: 1.15, phase: 1.1, wear: 'tunic', scarf: 1, scarfC: '#1a2230', tail: 'cat', fur: '#201d26', cloth: '#1c181c', gap: 290 },
+  { kind: 'goat', H: 730, b: 0.95, lean: 1.35, phase: -0.4, wear: 'robe', tail: 'puff', fur: '#28272c', cloth: '#1a1a20', gap: 300 },
+  { kind: 'hound', H: 840, b: 1.12, lean: 1.0, phase: 0.75, wear: 'coat', tail: 'lean', fur: '#261d17', cloth: '#161a20', gap: 290 },
+  { kind: 'hare', H: 610, b: 0.86, lean: 0.85, phase: -0.8, wear: 'tunic', tail: 'puff', fur: '#24201e', cloth: '#181c24', gap: 300 },
 ];
-const chain = (g, a, b, sag, w = 1) => { const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1] + sag) / (13 * w))); let prev = a; for (let i = 1; i <= n; i++) { const t = i / n, q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + sag * 4 * t * (1 - t)], ang = Math.atan2(q[1] - prev[1], q[0] - prev[0]), m = [(q[0] + prev[0]) / 2, (q[1] + prev[1]) / 2]; g.save(); g.translate(m[0], m[1]); g.rotate(ang); g.lineWidth = 3.6 * w; g.strokeStyle = '#07070c'; g.beginPath(); g.ellipse(0, 0, 9.5 * w, i % 2 ? 5.5 * w : 2.6 * w, 0, 0, 7); g.stroke(); g.lineWidth = 1.3 * w; g.strokeStyle = 'rgba(170,210,245,0.85)'; g.beginPath(); g.ellipse(0, -0.8 * w, 9.5 * w, i % 2 ? 5.5 * w : 2.6 * w, 0, Math.PI * 1.05, Math.PI * 1.75); g.stroke(); g.restore(); prev = q; } };
+const chain = (g, a, b, sag, w = 1) => { const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1] + sag) / (10 * w))); let prev = a; for (let i = 1; i <= n; i++) { const t = i / n, q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + sag * 4 * t * (1 - t)], ang = Math.atan2(q[1] - prev[1], q[0] - prev[0]), m = [(q[0] + prev[0]) / 2, (q[1] + prev[1]) / 2]; g.save(); g.translate(m[0], m[1]); g.rotate(ang); g.lineWidth = 2.6 * w; g.strokeStyle = '#06070b'; g.beginPath(); g.ellipse(0, 0, 7 * w, i % 2 ? 4 * w : 1.8 * w, 0, 0, 7); g.stroke(); if (i % 2) { g.lineWidth = 1 * w; g.strokeStyle = 'rgba(168,205,242,0.7)'; g.beginPath(); g.ellipse(-0.6 * w, -0.9 * w, 7 * w, 4 * w, 0, Math.PI * 1.1, Math.PI * 1.6); g.stroke(); } g.restore(); prev = q; } };
 
-async function people(env) { const p = setup(env, 3600, 1200), { g } = p, K = 1.22, G = 1150, list = [];
-  CAST.forEach((o, i) => { const f = drawPerson({ ...o, seed: i * 7 + 3 }, env.canvas), x0 = 110 + (i > 4 ? i - 1 : i) * 318 + (o.front ? 150 : 0), ox = x0 - 250 * K + 130, oy = G - 950 * K, M = q => [ox + q[0] * K, oy + q[1] * K]; list.push({ f, ox, oy, M, o }); });
-  // far-side chains first, then the figures from the far end of the overlap, then the near chains
-  const order = list.map((_, i) => i).sort((a, b) => (list[a].o.front ? 1 : 0) - (list[b].o.front ? 1 : 0));
-  for (const i of order) { const { f, ox, oy } = list[i]; g.fillStyle = 'rgba(4,4,8,0.5)'; g.beginPath(); g.ellipse(ox + 250 * K, G + 4, 150 * K * (list[i].o.s ?? 1), 16, 0, 0, 7); g.fill(); g.imageSmoothingQuality = 'high'; g.drawImage(f.canvas, ox, oy, 560 * K, 1000 * K); }
-  for (let i = 0; i < list.length; i++) { const a = list[i]; chain(g, a.M(a.f.ankF), a.M(a.f.ankN), 26, 1.1); const b = list[i + 1]; if (b) chain(g, a.M(a.f.wrist), b.M(b.f.back), 46 + 20 * (i % 3), 1.25); }
-  atop(p, q => { q.fillStyle = vgrad(q, 820, 1200, [[0, 'rgba(6,6,12,0)'], [1, 'rgba(6,6,12,0.55)']]); q.fillRect(0, 0, 3600, 1200); });
-  grain(p, 0.05, 8); done(env, p, 'prisoners', { ground: G, child: [Math.round(list[4].M([264, 300])[0]), Math.round(list[4].M([264, 560])[1])] }); }
+async function people(env) { const p = setup(env, 3600, 1200), { g } = p, G = 1150, list = []; let x = 170;
+  for (const o of CAST) { list.push({ o, x }); x += o.gap; }
+  for (const it of list) { g.fillStyle = 'rgba(4,4,8,0.5)'; g.beginPath(); g.ellipse(it.x + 20, G + 4, it.o.H * 0.2 * (it.o.b ?? 1) ** 0.5, 13, 0, 0, 7); g.fill(); }
+  // the child stands in front of her mother's skirt, so she is drawn after the grown figures
+  for (const it of [...list.filter(q => !q.o.front), ...list.filter(q => q.o.front)]) it.an = figure(g, it.o, it.x, G);
+  for (let i = 0; i < list.length; i++) { const a = list[i].an; chain(g, a.ankF, a.ankN, 16, 1); chain(g, a.wristF, a.wrist, 20, 0.9); const b = list[i + 1]; if (b) chain(g, a.wrist, b.an.back, 40 + 16 * (i % 3), 1.1); }
+  atop(p, q => { q.fillStyle = vgrad(q, 880, 1200, [[0, 'rgba(6,6,12,0)'], [1, 'rgba(6,6,12,0.5)']]); q.fillRect(0, 0, 3600, 1200); });
+  const kid = list.find(q => q.o.front); done(env, p, 'prisoners', { ground: G, child: [Math.round(kid.x + 6), Math.round(G - kid.o.H * 0.86)] }); }
 
 export default async env => { const which = env.args[0]; if (which === 'people') return people(env); if (which === 'front') return front(env); return bg(env); };
 
@@ -76,25 +80,10 @@ async function bg(env) { const p = setup(env, 3400, 1700), { g, c } = p, R = rng
   spatter(g, R, 0, 0, 3400, 1700, 700, 'rgba(4,4,8,0.6)', 2.4); grain(p, 0.05, 9, 120);
   done(env, p, 'prison_bg', { opaque: true, ground: Math.round(gp(30, 7)[1]), emblem: Wp(E0 + 9, EH + 8).map(Math.round) }); }
 
-async function front(env) { const p = setup(env, 3400, 1500), { g } = p, R = rng(23), nz = noise2(4);
-  // chain-link close to the eye: dark, a little out of focus, bent as wire is
-  const warp = (x, y) => [x + 26 * Math.sin(y / 420 + 1) + 14 * (nz(x / 500, y / 500) - 0.5), y + 22 * Math.sin(x / 520) + 14 * (nz(x / 500 + 9, y / 500) - 0.5)], PX = 168, PY = 150;
-  g.save(); g.filter = `blur(${3 * p.S}px)`; g.lineJoin = 'round'; g.lineCap = 'round';
-  const DW = 176, DH = 196; for (const pass of [0, 1]) for (const dir of [1, -1]) for (let i = -12; i < 3400 / DW + 12; i++) { g.beginPath(); for (let j = -1; j <= 1500 / (DH / 2) + 1; j++) { const q = warp(i * DW + dir * j * DW / 2 - (pass ? 3 : 0), j * DH / 2 - (pass ? 3 : 0)); j === -1 ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); } g.lineWidth = pass ? 2.6 : 13; g.strokeStyle = pass ? 'rgba(120,150,190,0.45)' : '#06060a'; g.stroke(); }
-  // post and rails, barbed strands
-  g.fillStyle = '#050509'; g.fillRect(250, -20, 120, 1560); g.fillStyle = 'rgba(130,160,200,0.45)'; g.fillRect(256, -20, 10, 1560); g.fillStyle = '#050509'; poly(g, [[-20, 60], [3420, 20], [3420, 78], [-20, 122]], '#050509'); g.fillStyle = 'rgba(130,160,200,0.4)'; poly(g, [[-20, 60], [3420, 20], [3420, 28], [-20, 68]], g.fillStyle);
-  g.restore();
-  // a hand on the wire, lower right: someone watching them go
-  { const fin = (pts, ws) => { const L = [], Rr = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; L.push([pts[i][0] + nx * ws[i], pts[i][1] + ny * ws[i]]); Rr.push([pts[i][0] - nx * ws[i], pts[i][1] - ny * ws[i]]); } const e = pts.at(-1), q = pts.at(-2), l = Math.hypot(e[0] - q[0], e[1] - q[1]); return [...L, [e[0] + (e[0] - q[0]) / l * ws.at(-1), e[1] + (e[1] - q[1]) / l * ws.at(-1)], ...Rr.reverse()]; }, sh = {};
-    // fingers come up from the knuckles and hook down over the wire toward us
-    [[150, 300, 96], [262, 262, 110], [380, 270, 104], [490, 316, 88]].forEach(([x, y, l], i) => { sh['f' + i] = fin([[x, y + 150], [x - 6, y + 40], [x - 2, y - l * 0.5], [x + 10, y - l], [x + 34, y - l * 0.86], [x + 40, y - l * 0.3]], [50, 46, 42, 40, 36, 30]); sh['c' + i] = fin([[x + 30, y - l * 0.5], [x + 44, y - l * 0.02], [x + 52, y + 30]], [14, 12, 3]); });
-    sh.palm = [[80, 400], [120, 330], [330, 290], [540, 350], [590, 520], [560, 740], [420, 830], [220, 820], [110, 700], [70, 540]]; sh.thumb = fin([[130, 640], [40, 560], [-10, 440], [10, 350]], [60, 54, 46, 34]);
-    sh.arm = [[200, 780], [470, 800], [640, 960], [900, 1240], [540, 1240], [330, 1000]]; sh.cuff = fin([[230, 880], [520, 800]], [70, 70]).filter((_, i) => i !== 2);
-    const data = fromShapes('hand', 900, 1250, sh, [Object.assign([[250, 480], [330, 600], [330, 720]], { area: 'palm' }), Object.assign([[420, 470], [440, 600], [400, 730]], { area: 'palm' })]), r = finish(data, { K: 1, light: [-0.4, -0.8, 0.4], rim: { dir: [-0.85, -0.5], color: '#b8dcff', width: 9 }, line: 2.6, ink: '#05050a', ambient: '#2c3a60', seed: 5, forms: [
-      { areas: ['c0', 'c1', 'c2', 'c3'], z: 9, R: 10, base: '#2a2a30', shade: '#0a0a0e', black: 0.5 }, { areas: ['f0', 'f1', 'f2', 'f3'], z: 8, R: 44, base: '#5a4c48', shade: '#201a1c', black: 0.3 }, { areas: ['thumb'], z: 7, R: 50, base: '#5a4c48', shade: '#201a1c', black: 0.3 },
-      { areas: ['cuff'], z: 6.5, R: 30, base: '#525a74', shade: '#16182a', black: 0.2, spec: 0.7 }, { areas: ['palm'], z: 6, R: 120, base: '#544642', shade: '#1c1718', black: 0.3, groove: 0.6 }, { areas: ['arm'], z: 5, R: 110, base: '#3c3e4c', shade: '#131420', black: 0.32 }] }, env.canvas);
-    g.save(); g.filter = `blur(${1.6 * p.S}px)`; g.drawImage(r.canvas, 2380, 420, 900 * 0.92, 1250 * 0.92); g.restore();
-    // the wire the fingers hold, in front of the knuckles
-    g.save(); g.filter = `blur(${2 * p.S}px)`; g.strokeStyle = '#06060a'; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(2330, 720); g.lineTo(2520, 640); g.lineTo(2700, 610); g.lineTo(2880, 640); g.lineTo(3060, 730); g.stroke(); g.restore(); }
-  atop(p, q => { q.fillStyle = vgrad(q, 0, 1500, [[0, 'rgba(4,4,8,0.35)'], [0.5, 'rgba(4,4,8,0)'], [1, 'rgba(4,4,8,0.5)']]); q.fillRect(0, 0, 3400, 1500); });
-  done(env, p, 'prison_front', { hand: [2700, 800] }); }
+async function front(env) { const p = setup(env, 3400, 1500), { g } = p, nz = noise2(4);
+  // chain-link close to the eye: thin, dark and a little out of focus, bent as wire is; one post near the left edge
+  const warp = (x, y) => [x + 26 * Math.sin(y / 420 + 1) + 14 * (nz(x / 500, y / 500) - 0.5), y + 22 * Math.sin(x / 520) + 14 * (nz(x / 500 + 9, y / 500) - 0.5)], DW = 176, DH = 196;
+  g.save(); g.filter = `blur(${2.4 * p.S}px)`; g.lineJoin = 'round'; g.lineCap = 'round';
+  for (const pass of [0, 1]) for (const dir of [1, -1]) for (let i = -12; i < 3400 / DW + 12; i++) { g.beginPath(); for (let j = -1; j <= 1500 / (DH / 2) + 1; j++) { const q = warp(i * DW + dir * j * DW / 2 - (pass ? 1.6 : 0), j * DH / 2 - (pass ? 1.6 : 0)); j === -1 ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); } g.lineWidth = pass ? 1.3 : 6.5; g.strokeStyle = pass ? 'rgba(120,150,190,0.3)' : 'rgba(6,6,10,0.88)'; g.stroke(); }
+  g.fillStyle = '#050509'; g.fillRect(150, -20, 84, 1560); g.fillStyle = 'rgba(130,160,200,0.3)'; g.fillRect(154, -20, 6, 1560);
+  g.restore(); done(env, p, 'prison_front'); }

@@ -1,7 +1,7 @@
 // Ink clouds: billows built from ellipsoid puffs, lit as solids with hard-edged tones, black bellies, feathering and a brush outline
 // that is heavy under the cloud and lost on the lit side.
 import { featherTone, mix, hex, clamp, lerp, sstep, noise2, fbm, boxBlur, INK } from './kit.js';
-import { distance } from '../trace.js';
+import { distance } from '../ink.js';
 
 /** A heap of puffs: big ones along the base, smaller ones budding on top. Returns [x, y, rx, ry, rz] in pixels. */
 export function heap(R, x, y, w, h, opt = {}) { const out = [], n = Math.max(2, Math.round(w / (h * 0.6))), st = opt.stretch ?? 0.2; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, env = Math.sin(Math.PI * t) ** 0.6 * (0.5 + 0.5 * R()), r = h * (0.3 + 0.32 * env) * (0.75 + 0.5 * R()), cx = x + (t - 0.5) * w + (R() - 0.5) * r * 0.6, cy = y - r * 0.55 - h * 0.4 * env * R(); out.push([cx, cy, r * (1 + st * R()), r, r]); bud(R, out, cx, cy, r, opt.depth ?? 3, opt.up ?? 1); } return out; }

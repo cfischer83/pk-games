@@ -1,5 +1,6 @@
 // A small WebGL compositor for the story: layered paintings with a moving camera, planets, and fire and smoke
 // drawn by the graphics chip in the same inked, flat-toned manner as the art. Units: 720 high, origin in the middle.
+import { picture } from './decode.js';
 const VS = `#version 300 es
 in vec2 p; uniform vec4 box; uniform vec2 view; uniform float rot; out vec2 uv; void main(){ uv = p; vec2 q = (p - .5) * box.zw; float c = cos(rot), s = sin(rot); q = vec2(q.x*c - q.y*s, q.x*s + q.y*c) + box.xy; gl_Position = vec4(q.x / view.x * 2., -q.y / view.y * 2., 0., 1.); }`;
 const NOISE = `
@@ -39,6 +40,16 @@ const FS = {
   print: HEAD + `uniform sampler2D a, b; uniform float mixk, flash, fade, vign, px; uniform vec3 flashc; uniform vec2 shift; float h(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); } vec3 S(sampler2D s, vec2 q){ return vec3(texture(s, q + vec2(.00055, 0.)).r, texture(s, q).g, texture(s, q - vec2(.00055, 0.)).b); }
     void main(){ vec2 q = vec2(uv.x, 1. - uv.y) + shift; vec3 c = S(a, q); if (mixk > 0.) c = mix(c, S(b, q), mixk); float y = dot(c, vec3(.3,.59,.11)); vec2 f = gl_FragCoord.xy / px; vec2 d = mat2(.7071, -.7071, .7071, .7071) * f / 3.6; float dot_ = length(fract(d) - .5); float k = smoothstep(.62, .12, y) * smoothstep(.015, .10, y); c *= 1. - .16 * k * smoothstep(.42, .30, dot_); c *= .965 + .055 * h(floor(f * .9)); float v = length((uv - .5) * vec2(1.05, 1.2)); c *= 1. - vign * smoothstep(.38, .95, v); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(c, flashc, flash) * fade; o = vec4(c, 1.); }`,
 };
+// One background worker loads the pictures for every Film. If it can't start, or dies, the work is done here instead.
+let hand; const jobs = new Map(); let count = 0;
+function helper() {
+  if (hand === undefined) try { hand = new Worker(new URL('./decode.js', import.meta.url), { type: 'module' });
+    hand.onmessage = ({ data: { id, p, error } }) => { const j = jobs.get(id); jobs.delete(id); if (error) picture(j.url, j.max).then(j.ok, j.no); else j.ok(p); };
+    hand.onerror = () => { hand = null; const left = [...jobs.values()]; jobs.clear(); for (const j of left) picture(j.url, j.max).then(j.ok, j.no); };
+  } catch { hand = null; } return hand;
+}
+const decode = (url, max) => new Promise((ok, no) => { const h = helper(); if (!h) { picture(url, max).then(ok, no); return; } jobs.set(++count, { url, max, ok, no }); h.postMessage({ id: count, url, max }); });
+
 export class Film {
   constructor(canvas) {
     this.c = canvas; const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl || gl.isContextLost()) return; this.p = canvas.shaders ||= {}; canvas.addEventListener('webglcontextlost', this.lost = () => { this.ok = false; canvas.shaders = null; }, { once: true }); this.tex = new Map(); this.queue = []; this.W = 1280; this.ok = true;
@@ -51,7 +62,7 @@ export class Film {
   warm() { for (const n in FS) this.prog(n); }
   /** Fetches and decodes off to the side, then hands the picture to the graphics chip a strip at a time (see pump). */
   load(name, url, { repeat = false, max = this.max ?? 4096 } = {}) {
-    if (this.tex.has(name)) return this.tex.get(name).job; const T = { name }; this.tex.set(name, T); T.job = (async () => { const r = await fetch(url); if (!r.ok) { console.warn('missing picture', url); T.failed = true; return null; } let bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }); const w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h)); if (k < 1) { const s = await createImageBitmap(bmp, { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: 'high' }); bmp.close(); bmp = s; }
+    if (this.tex.has(name)) return this.tex.get(name).job; const T = { name }; this.tex.set(name, T); T.job = (async () => { const p = await decode(new URL(url, location.href).href, max); if (!p) { console.warn('missing picture', url); T.failed = true; return null; } const { bmp, w, h } = p;
       if (this.tex.get(name) !== T) { bmp.close(); return null; }
       await new Promise(ok => this.queue.push({ T, bmp, repeat, w, h, row: 0, ok })); return T; })(); return T.job;
   }

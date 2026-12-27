@@ -1,3 +1,0 @@
-// Renders a traced figure:  npx electron tools/canvas.mjs tools/art/comic/figure.js <data name> <style file> <export> <out.png> [K, or e.g. 1.2f for a quick draft]
-import { render } from './ink.js';
-export default async ({ canvas, save, args, log, fs, path }) => { const [name, styleFile, key, out, K] = args; const st = { ...(await import('file://' + path.resolve(styleFile)))[key] }; if (K) { st.K = parseFloat(K); st.fast = K.endsWith('f'); } const t = performance.now(), data = JSON.parse(fs.readFileSync(`tools/art/comic/data/${name}.json`)), c = render(data, st, canvas); save(c, out); log(name, c.width + 'x' + c.height, Math.round(performance.now() - t) + ' ms'); };
