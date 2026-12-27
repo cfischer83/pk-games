@@ -1,0 +1,54 @@
+import { app, BrowserWindow, Menu, ipcMain, shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { HOME, registerScheme, serveGame } from './protocol.js';
+
+registerScheme();
+// Keep settings in a folder of our own. The default one is named after the app, and another game called
+// "Flash the Raccoon" would share it. A save from before that is copied over once.
+{
+  const old = app.getPath('userData'), mine = path.join(app.getPath('appData'), 'Flash The Raccoon (Planet Kodiak 2D)'), from = path.join(old, 'Local Storage'), to = path.join(mine, 'Local Storage');
+  if (!process.argv.some(a => a.startsWith('--user-data-dir')) && old !== mine) {
+    try { if (!fs.existsSync(to) && fs.existsSync(from)) fs.cpSync(from, to, { recursive: true, filter: f => path.basename(f) !== 'LOCK' }); } catch { /* start fresh */ }
+    app.setPath('userData', mine);
+  }
+}
+// Music should start with the title screen, without waiting for a click.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280, height: 748, minWidth: 640, minHeight: 380,
+    backgroundColor: '#000000', title: 'Flash The Raccoon', show: false,
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  });
+  win.once('ready-to-show', () => win.show());
+  win.on('enter-full-screen', () => { win.changing = false; win.webContents.send('fullscreen', true); });
+  win.on('leave-full-screen', () => { win.changing = false; win.webContents.send('fullscreen', false); });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://game/')) e.preventDefault(); });
+  win.loadURL(HOME);
+}
+
+ipcMain.handle('set-fullscreen', (e, on) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win || win.changing || win.isFullScreen() === !!on) return;          // never start one change on top of another
+  win.changing = true; setTimeout(() => { win.changing = false; }, 2500); win.setFullScreen(!!on);
+});
+ipcMain.handle('is-fullscreen', e => BrowserWindow.fromWebContents(e.sender)?.isFullScreen() ?? false);
+ipcMain.on('quit', () => app.quit());
+
+app.whenReady().then(() => {
+  serveGame();
+  // A short menu: the standard one binds keys the game wants.
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'toggleDevTools' }] },
+    { role: 'windowMenu' },
+  ]));
+  createWindow();
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

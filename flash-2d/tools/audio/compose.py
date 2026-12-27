@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""The score of Flash The Raccoon, written out as notes and played by a sampled orchestra (orchestra.swift).
+
+  python3 tools/audio/compose.py <orchestra binary> [track ...]     writes audio/music/*.mp3 and audio/audio.json (music part)
+
+One theme runs through everything: A (heroic, D minor) and B (warm, F major).
+Instruments come from GarageBand/Logic's sample library and the macOS sound bank, so this needs a Mac with GarageBand.
+"""
+import array, json, math, os, random, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
+LO = '/Library/Application Support/Logic/Sampler Instruments/09 Orchestral/'
+# name: (source, gain dB, pan, reverb send, how early to start a note so that its slow attack lands on the beat)
+INST = {
+    'horns': (LO + '02 Brass/French Horns Legato.exs', 3, -.28, 1.0, .07), 'horns_st': (LO + '02 Brass/French Horns Staccato.exs', 2, -.28, .9, .01),
+    'tbn': (LO + '02 Brass/Trombones Legato.exs', 2, .32, .9, .05), 'tbn_st': (LO + '02 Brass/Trombones Staccato.exs', 5, .32, .8, .01),
+    'tpt': (LO + '02 Brass/Trumpets Legato.exs', 0, .18, .9, .02), 'tpt_st': (LO + '02 Brass/Trumpets Staccato.exs', 4, .18, .8, .0),
+    'tuba': (LO + '02 Brass/Tuba Solo Legato.exs', 6, .2, .7, .02), 'brass_st': (LO + '02 Brass/Full Brass Staccato.exs', 1, .05, .9, .01),
+    'strings': (LO + '09 Strings/String Ensemble.exs', 13, -.05, 1.0, .11), 'flute': (LO + '01 Woodwinds/Flute Solo Legato.exs', 1, -.12, 1.2, .03),
+    'clar': (LO + '01 Woodwinds/Clarinet Solo Legato.exs', 2, .14, 1.1, .04), 'flute_st': (LO + '01 Woodwinds/Flute Solo Staccato.exs', -2, -.12, 1.0, .02),
+    'vlns': (48, 3, -.35, 1.0, .06), 'violin': (40, 3, -.42, .9, .01), 'viola': (41, 3, .12, .8, .01), 'cello': (42, 5, .30, .8, .01), 'bass': (43, 5, .42, .6, .01),
+    'trem': (44, 5, -.1, 1.0, .05), 'pizz': (45, 1, -.1, .9, 0), 'harp': (46, 2, -.5, 1.2, 0), 'timp': (47, 0, .08, .9, 0), 'choir': (52, 1, 0, 1.3, .05), 'oohs': (53, 0, 0, 1.4, .02),
+    'oboe': (68, 0, .1, 1.2, .01), 'taiko': (116, 8, -.05, .7, 0), 'bells': (14, 4, .3, 1.3, 0), 'celesta': (8, -4, -.3, 1.3, 0), 'kit': (('drums', 48), 6, 0, .8, 0),
+}
+PC = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
+
+
+def pitch(s):
+    m = re.fullmatch(r'([A-G])([#b]?)(-?\d)', s); return PC[m[1]] + {'#': 1, 'b': -1, '': 0}[m[2]] + 12 * (int(m[3]) + 1)
+
+
+CH = {'': (0, 4, 7), 'm': (0, 3, 7), 'sus': (0, 5, 7), 'dim': (0, 3, 6), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10), 'maj7': (0, 4, 7, 11), 'add9': (0, 4, 7, 14), '5': (0, 7)}
+
+
+def chord(name):
+    """'Bb', 'Dm', 'C/E' -> (root pitch class, intervals, bass pitch class)"""
+    n, _, b = name.partition('/'); m = re.fullmatch(r'([A-G][#b]?)(.*)', n); r = pitch(m[1] + '0') % 12
+    return r, CH[m[2]], (pitch(b + '0') % 12 if b else r)
+
+
+def voice(name, low, n=3):
+    """n chord tones from `low` upward, close together."""
+    r, iv, _ = chord(name); tones = sorted({(r + i) % 12 for i in iv}); out, p = [], low
+    while len(out) < n:
+        if p % 12 in tones: out.append(p)
+        p += 1
+    return out
+
+
+def bassnote(name, low): _, _, b = chord(name); return low + (b - low) % 12
+
+
+class Piece:
+    def __init__(self, bpm, seed=1, reverb=42): self.bpm, self.parts, self.rnd, self.reverb, self.at = bpm, {}, random.Random(seed), reverb, 0.0
+    def note(self, inst, beat, dur, p, vel=90, tight=False):
+        r = self.rnd; self.parts.setdefault(inst, []).append((self.at + beat + (0 if tight else r.uniform(-.012, .016)), dur, p, vel + r.randint(-5, 5)))
+    def mel(self, inst, beat, text, vel=92, tr=0, legato=1.03, double=()):
+        """'D4:1.5 E4:.5 -:1' ; ! after a note = accent"""
+        for tok in text.split():
+            n, d = tok.split(':'); d = float(d); acc = n.endswith('!'); n = n.rstrip('!')
+            if n != '-':
+                for i in (inst if isinstance(inst, (list, tuple)) else [inst]):
+                    for o in (0, *double): self.note(i, beat, d * legato, pitch(n) + tr + o, vel + (14 if acc else 0))
+            beat += d
+        return beat
+    def pad(self, inst, beat, prog, low, vel=66, n=3, tr=0, bars=4):
+        for c in prog.split():
+            c, _, d = c.partition(':'); d = float(d or bars)
+            for p in voice(c, low, n): self.note(inst, beat, d * 1.02, p + tr, vel)
+            beat += d
+    def bass(self, inst, beat, prog, low, vel=84, tr=0, pat=((0, 4),)):
+        for c in prog.split():
+            c, _, d = c.partition(':'); d = float(d or 4); b = bassnote(c, low)
+            for k in range(int(d // 4) or 1):
+                for at, ln in pat:
+                    if at < d: self.note(inst, beat + k * 4 + at, ln, b + tr, vel)
+            beat += d
+    def ost(self, inst, beat, prog, low, pat, vel=74, step=.5, tr=0, dur=.42, accents=(0, 4)):
+        """Driving figure: pat holds chord-tone numbers (0 1 2, 3 = root an octave up ...), None = rest."""
+        for c in prog.split():
+            c, _, d = c.partition(':'); d = float(d or 4); t = voice(c, low, 6); r = bassnote(c, low); t = [r] + [q for q in voice(c, r + 1, 6)]
+            n = int(d / step)
+            for i in range(n):
+                k = pat[i % len(pat)]
+                if k is not None: self.note(inst, beat + i * step, dur, t[k] + tr, vel + (13 if i % len(pat) in accents else 0))
+            beat += d
+    def drum(self, inst, beat, bars, text, p, vel=92, step=.5, dur=.4):
+        """x = hit, X = accent, . = rest; one string per bar, repeated"""
+        pats = text.split('|')
+        for b in range(bars):
+            for i, ch in enumerate(pats[b % len(pats)].replace(' ', '')):
+                if ch != '.': self.note(inst, beat + b * 4 + i * step, dur, p, vel + (18 if ch == 'X' else 0), tight=True)
+    def roll(self, inst, beat, beats, p, v0=30, v1=110, step=.125):
+        n = int(beats / step)
+        for i in range(n): self.note(inst, beat + i * step, step * .95, p, int(v0 + (v1 - v0) * (i / n) ** 1.4), tight=True)
+    def crash(self, beat, vel=100): self.note('kit', beat, 3.5, 49, vel, tight=True)
+
+
+# ---- themes -------------------------------------------------------------------------
+A = 'D4:1.5 E4:.5 F4:1 A4:1  Bb4!:1.5 A4:.5 F4:2  C5!:1.5 Bb4:.5 A4:1 F4:1  G4:3 E4:.5 F4:.5  D4:1.5 E4:.5 F4:1 A4:1  D5!:2 C5:1 Bb4:1  Bb4:1.5 A4:.5 G4:1 Bb4:1  A4!:3 -:1'
+A_CH = 'Dm Bb F C Dm Bb Gm A'
+A_COUNTER = 'A3:4 D4:2 C4:2 C4:4 E4:4 F4:4 F4:2 G4:2 D4:4 E4:2 C#4:2'
+A2 = 'D4:1.5 E4:.5 F4:1 A4:1  C5!:1.5 Bb4:.5 A4:2  Bb4:1.5 C5:.5 D5:1 F5:1  E5!:3 C5:1  D5:1.5 C5:.5 A4:1 F4:1  G4:1.5 A4:.5 Bb4:1 D5:1  C5:1 Bb4:1 A4:1 G4:1  A4!:2 C#5:2'
+A2_CH = 'Dm F/C Bb C Dm Gm Bb A'
+B = 'A4:2 C5:2 G4:3 C4:1 F4:2 A4:2 D5:3 C5:1 C5:2 A4:2 G4:2 E4:2 F4:1 G4:1 A4:1 Bb4:1 A4:4'
+B_CH = 'F C/E Dm Bb F C/E Bb A'
+B2 = 'A4:2 C5:2 E5:3 D5:1 D5:2 A4:2 F5:3 E5:1 D5:1 C5:1 A4:2 Bb4:2 D5:2 C5:1 Bb4:1 A4:1 G4:1 A4:2 C#5:2'
+B2_CH = 'F C Dm Bb F Gm C A'
+RIFF = 'D3!:.5 D3:.5 -:.5 D3:.5 F3!:.5 -:.5 Eb3:.5 D3:.5'
+def riff_for(c, r=RIFF, third=('F3', 'F#3')): return r if c.partition(':')[0].endswith('m') else r.replace(*third)      # major chord, major third
+
+
+UP8, ROCK, WIDE, GALLOP = (0, 1, 2, 3, 2, 1, 2, 1), (0, 0, 3, 0, 2, 0, 3, 2), (0, 2, 3, 4, 5, 4, 3, 2), (0, None, 0, 0, 0, None, 0, 2)
+
+
+def level1():
+    p = Piece(138, 3); b = 0
+    def groove(at, bars, lvl):
+        p.drum('taiko', at, bars, 'X..x..x.|X..x..xx', 45, 78 + lvl * 7); p.bass('timp', at, ' '.join(['Dm'] * 0) or 'Dm:0', 38)
+        if lvl > 1: p.drum('kit', at, bars, '..x...x.|..x..xx.', 38, 44 + lvl * 7); p.drum('taiko', at, bars, '....x...|....x.xx', 52, 84)
+        if lvl > 2: p.drum('kit', at, bars, 'xxxxxxxx', 42, 44)
+    # intro
+    p.ost('cello', 0, 'Dm Dm Dm Dm', 38, ROCK, 70); p.ost('viola', 8, 'Dm Dm', 50, UP8, 62); p.drum('taiko', 0, 4, 'X.......|X.....x.|X..x..x.|X.x.xxxx', 45, 84); p.pad('trem', 0, 'Dm:8 Bb:4 A:4', 57, 44); p.roll('kit', 14, 2, 38, 20, 92); p.mel('horns', 8, 'D4:4 E4:2 C#4:2', 70)
+    b = 16
+    # A: horns carry the theme
+    p.crash(b); p.mel('horns', b, A, 96); p.mel('strings', b, A_COUNTER, 58, tr=12); p.ost('cello', b, A_CH, 38, ROCK, 76); p.ost('viola', b, A_CH, 50, UP8, 64); p.bass('bass', b, A_CH, 28, 82, pat=((0, 1.5), (2, .9), (3, .9))); groove(b, 8, 1); b += 32
+    # A2: trumpets on top, everything moving
+    p.crash(b, 90); p.mel(['tpt', 'horns'], b, A2, 92); p.pad('tbn', b, A2_CH, 48, 70); p.ost('violin', b, A2_CH, 62, WIDE, 62, dur=.4); p.ost('cello', b, A2_CH, 38, ROCK, 80); p.bass('tuba', b, A2_CH, 29, 80); p.bass('bass', b, A2_CH, 28, 84, pat=((0, 1.5), (2, .9), (3, .9))); groove(b, 8, 2); p.roll('kit', b + 30, 2, 38, 30, 100); b += 32
+    # C: low brass, trouble
+    p.crash(b); ch = 'Dm Dm Eb Dm Dm Dm Gm A'
+    for i in range(8): p.mel(['tbn_st', 'brass_st'], b + i * 4, riff_for(ch.split()[i]), 88, tr=[0, 0, 1, 0, 0, 0, 5, 7][i] - (12 if i > 5 else 0))
+    p.ost('cello', b, ch, 38, GALLOP, 84); p.ost('viola', b, ch, 50, GALLOP, 70); p.pad('trem', b, 'Dm:8 Eb:4 Dm:4 Dm:8 Gm:4 A:4', 62, 58); p.mel('horns', b + 16, 'A4!:3 F4:1 D5!:3 Bb4:1 Bb4:2 D5:2 C#5!:4', 88); groove(b, 8, 2); b += 32
+    # B: open sky
+    p.mel(['strings', 'vlns'], b, B, 78, double=(12,)); p.pad('strings', b, B_CH, 53, 52, 3); p.ost('harp', b, B_CH, 50, (0, 1, 2, 3, 4, 3, 2, 1), 60, dur=.9); p.bass('bass', b, B_CH, 29, 66); p.bass('cello', b, B_CH, 41, 62); p.drum('taiko', b, 8, 'X.....x.', 43, 62); p.mel('flute', b + 16, 'C6:2 A5:2 G5:2 E5:2 F5:1 G5:1 A5:1 Bb5:1 A5:4', 72); b += 32
+    p.mel(['strings', 'vlns'], b, B2, 84, double=(12,)); p.mel('horns', b, 'F4:4 G4:4 A4:4 Bb4:4 A4:4 Bb4:4 G4:4 A4:4', 74); p.pad('choir', b, B2_CH, 57, 56); p.ost('viola', b, B2_CH, 50, UP8, 60); p.bass('bass', b, B2_CH, 29, 76); p.bass('tuba', b, B2_CH, 29, 66); p.drum('taiko', b, 8, 'X..x..x.|X..x..xx', 45, 74); p.roll('timp', b + 28, 4, 45, 40, 108); p.roll('kit', b + 30, 2, 38, 24, 100); b += 32
+    # A in G minor: choir and brass
+    p.crash(b, 112); p.mel(['horns', 'tbn'], b, A, 98, tr=5, double=()); p.mel('choir', b, A, 74, tr=5); g8 = 'Gm Eb Bb F Gm Eb Cm D'; p.ost('violin', b, g8, 62, WIDE, 64); p.ost('cello', b, g8, 36, ROCK, 82); p.bass('tuba', b, g8, 29, 80); p.bass('bass', b, g8, 28, 86, pat=((0, 1.5), (2, .9), (3, .9))); groove(b, 8, 3); b += 32
+    # breath: pizzicato and woodwinds
+    ch = 'Bb F Gm Dm Bb F Eb A'; p.ost('pizz', b, ch, 46, (0, None, 2, 1, 0, None, 3, 2), 78); p.ost('pizz', b, ch, 60, (None, 1, None, 2, None, 1, 3, None), 64); p.mel('clar', b, 'D4:1.5 Eb4:.5 F4:2 A4:1.5 G4:.5 F4:2 G4:1.5 A4:.5 Bb4:2 A4:4', 78, tr=12); p.mel('flute', b + 16, 'D6:1.5 C6:.5 Bb5:2 C6:1.5 Bb5:.5 A5:2 G5:1.5 A5:.5 Bb5:1 G5:1 A5:4', 78); p.pad('strings', b + 16, 'Bb F Eb A', 53, 48); p.drum('taiko', b, 8, 'x.......|x.....x.', 43, 58); p.drum('kit', b, 8, '..x...x.', 42, 34); b += 32
+    # C again, climbing
+    ch = 'Dm Dm F F Gm Gm A A'
+    for i in range(8): p.mel(['tbn_st', 'brass_st'], b + i * 4, riff_for(ch.split()[i]), 80 + i * 2, tr=[0, 0, 3, 3, 5, 5, 7, 7][i] - (12 if i > 3 else 0))
+    p.ost('cello', b, ch, 38, GALLOP, 82); p.ost('violin', b, ch, 62, UP8, 60); p.pad('trem', b, 'Dm:8 F:8 Gm:8 A:8', 62, 62); p.mel('horns', b, 'D4:4 E4:4 F4:4 G4:4 Bb4:4 A4:4 A4:4 C#5!:4', 84); groove(b, 8, 2); p.roll('timp', b + 24, 8, 45, 36, 116); p.roll('kit', b + 28, 4, 38, 20, 112); b += 32
+    # full orchestra
+    for k, (m, c) in enumerate(((A, A_CH), (A2, A2_CH))):
+        p.crash(b, 116); p.mel(['tpt', 'horns'], b, m, 102); p.mel('choir', b, m, 72); p.mel(['strings', 'vlns'], b, A_COUNTER if not k else 'A4:4 C5:4 D5:4 G4:4 A4:4 Bb4:4 D5:4 C#5:4', 74, tr=12 if not k else 0); p.pad('tbn', b, c, 48, 82); p.ost('violin', b, c, 62, WIDE, 66); p.ost('cello', b, c, 38, ROCK, 86); p.bass('tuba', b, c, 29, 88); p.bass('bass', b, c, 28, 88, pat=((0, 1.5), (2, .9), (3, .9))); p.bass('timp', b, c, 38, 96, pat=((0, .9), (3, .9))); groove(b, 8, 3); b += 32
+    # wind down into the repeat
+    p.crash(b, 96); p.mel('horns', b, 'D4:4 C4:4 Bb3:4 A3:4', 74); p.ost('cello', b, 'Dm C Bb A', 38, ROCK, 72); p.pad('strings', b, 'Dm C Bb A', 57, 54); p.drum('taiko', b, 4, 'X.......|X.....x.|X..x..x.|X.x.xxxx', 45, 82); p.roll('kit', b + 14, 2, 38, 20, 92); b += 16
+    return p, 16, b
+
+
+def menu():
+    p = Piece(84, 5, 55); ch = 'Dm:8 Bb:8 F:8 C:8'
+    p.pad('strings', 0, ch, 50, 46); p.pad('oohs', 0, ch, 62, 44); p.bass('bass', 0, 'Dm Dm Bb Bb F F C C', 26, 58); p.ost('harp', 0, 'Dm Dm Bb Bb F F C C', 50, (0, 1, 2, 3, 4, 3, 2, 1), 56, dur=1.4); p.drum('taiko', 0, 8, 'X.......|........|......x.|X.......', 41, 48); p.mel('oboe', 16, 'A4:3 F4:1 C5:4 Bb4:2 A4:2 G4:4', 62)
+    b = 32; p.mel('horns', b, A, 74); p.pad('strings', b, A_CH, 50, 54); p.ost('harp', b, A_CH, 50, (0, 1, 2, 3, 4, 3, 2, 1), 56, dur=1.4); p.bass('bass', b, A_CH, 28, 66); p.bass('cello', b, A_CH, 40, 60); p.drum('taiko', b, 8, 'X.....x.|X.......', 43, 60)
+    b = 64; p.mel(['strings', 'vlns'], b, B2, 72, double=(12,)); p.pad('choir', b, B2_CH, 55, 54); p.mel('horns', b, 'F4:4 G4:4 A4:4 Bb4:4 A4:4 Bb4:4 G4:4 A4:4', 64); p.bass('bass', b, B2_CH, 28, 72); p.bass('tuba', b, B2_CH, 29, 56); p.ost('cello', b, B2_CH, 41, (0, 2, 3, 2), 58, step=1, dur=.95); p.drum('taiko', b, 8, 'X..x..x.', 43, 70); p.roll('timp', b + 28, 4, 45, 30, 90)
+    b = 96; p.crash(b, 80); p.mel(['horns', 'tbn'], b, A, 88); p.pad('choir', b, A_CH, 57, 62); p.pad('strings', b, A_CH, 62, 62); p.bass('bass', b, A_CH, 28, 78); p.bass('tuba', b, A_CH, 29, 70); p.ost('cello', b, A_CH, 38, ROCK, 62); p.drum('taiko', b, 8, 'X..x..x.|X..x..xx', 45, 78); p.bass('timp', b, A_CH, 38, 80, pat=((0, .9),))
+    b = 128; p.mel('flute', b, 'A5:3 F5:1 D6:3 C6:1 Bb5:2 A5:2 A5:4', 64); p.pad('strings', b, 'Dm Bb Gm A', 53, 46); p.ost('harp', b, 'Dm Bb Gm A', 50, (0, 1, 2, 3, 4, 3, 2, 1), 54, dur=1.4)
+    return p, 0, 144
+
+
+def story_peace():
+    p = Piece(76, 7, 60); p.pad('strings', 0, 'F:8 Bb:4 C:4', 53, 46); p.pad('oohs', 0, 'F:8 Bb:4 C:4', 65, 40); p.ost('harp', 0, 'F F Bb C', 48, (0, 1, 2, 3, 4, 5, 4, 2), 60, dur=1.6); p.mel('celesta', 2, 'C6:1 A5:1 F6:2 -:2 E6:1 C6:1 D6:2 -:2 C6:2', 56); p.bass('bass', 0, 'F:8 Bb C', 29, 54)
+    b = 16; p.mel('flute', b, B, 78, tr=12); p.pad('strings', b, B_CH.replace('A', 'C'), 53, 54); p.mel('horns', b + 16, 'F4:4 E4:4 D4:4 E4:4', 60); p.ost('harp', b, B_CH.replace('A', 'C'), 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.6); p.bass('cello', b, B_CH.replace('A', 'C'), 41, 58); p.bass('bass', b, B_CH.replace('A', 'C'), 29, 56)
+    b = 48; m = B2.replace('C#5', 'C5'); p.mel(['strings', 'vlns'], b, m, 76, double=(12,)); c = 'F C Dm Bb F Gm C F'; p.pad('choir', b, c, 57, 50); p.mel('horns', b, 'F4:4 G4:4 A4:4 Bb4:4 A4:4 Bb4:4 G4:4 F4:4', 70); p.ost('harp', b, c, 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.6); p.bass('bass', b, c, 29, 66); p.bass('tuba', b, c, 29, 52); p.bass('timp', b, c, 41, 60, pat=((0, .9),))
+    return p, 16, 80
+
+
+def story_dark():
+    p = Piece(72, 9, 58)  # 1.2 beats a second. Second moon at 0, Robo Planet at 7 s, pyramid at 13.5 s, attack at 20.8 s, white flash at 27.5 s
+    p.pad('trem', 0, 'Dm:8 Eb:8 Dm:4 Ebdim:5', 50, 38, 2); p.bass('bass', 0, 'Dm:8 Dm:8 Dm:9', 26, 74, pat=((0, 7.8),)); p.note('taiko', 0, 3, 36, 70); p.mel('horns', 3, 'D3:3 Eb3:2', 54)
+    p.note('taiko', 8, 3, 36, 104); p.mel(['tuba', 'tbn'], 8, 'D3:3 Eb3:3 D3:2', 70, tr=-12); p.pad('choir', 8, 'Dm:4 Ebdim:4 Dm:4 Ebdim:5', 50, 50); p.mel('cello', 11, 'D3:1 F3:1 Eb3:2 D3:1', 60, tr=-12)
+    p.mel(['tbn', 'horns'], 16, 'D3:3 Eb3:1 F3:3 Eb3:1 D3:1', 82); p.bass('tuba', 16, 'Dm:4 Eb:4', 26, 76); p.drum('taiko', 16, 2, 'X...X...|X..xX.xx', 38, 86); p.roll('timp', 18, 7, 38, 20, 118); p.roll('kit', 22, 3, 38, 14, 104)
+    b = 25; p.crash(b, 118)
+    for i in range(8): p.ost('cello', b + i, 'Dm:1' if i % 4 < 3 else 'Eb:1', 38, (0, 0, 3, 0), 92, step=.25, dur=.22); p.ost('viola', b + i, 'Dm:1' if i % 4 < 3 else 'Eb:1', 50, (0, 0, 2, 0), 76, step=.25, dur=.22)
+    p.mel(['tbn', 'horns'], b, 'D3!:1.5 F3:.5 Eb3:1 D3:1 G3!:1 Ab3!:2 A3:1', 106); p.mel('tpt_st', b, '-:2 A4!:.25 A4:.25 A4:.5 Bb4!:1 Bb4!:.25 Bb4:.25 Bb4:.5 D5!:1 Eb5!:.5 D5:.5 C#5!:1', 98)
+    p.pad('choir', b, 'Dm Abdim', 57, 80); p.bass('tuba', b, 'Dm Ab', 26, 94, pat=((0, 1.8), (2, 1.8))); p.drum('taiko', b, 2, 'XxxXxxXx|XxXxxXxx', 43, 94); p.drum('kit', b, 2, 'X...X...', 35, 96); p.crash(b + 4, 110); p.roll('timp', b + 5, 3, 45, 50, 124)
+    b += 8; p.crash(b, 124); p.note('taiko', b, 3, 36, 124); p.note('kit', b, 3, 35, 124); p.mel(['tbn', 'horns', 'tuba'], b, 'D3!:3', 112)
+    # 28 s on: what is left. Cello and oboe on the main theme, slowly
+    s = b + 3; b = s; c = 'Dm Bb F C Dm Bb Gm A'; slow = ' '.join(f'{x.split(":")[0].rstrip("!")}:{x.split(":")[1]}' for x in A.split()); p.mel('cello', b, slow, 78, tr=-12); p.mel('cello', b, slow, 66, tr=-12); p.pad('strings', b, c, 50, 44); p.bass('bass', b, c, 26, 56); p.drum('taiko', b, 8, 'x.......|........', 36, 56); p.mel('oboe', b + 16, 'A4:4 F4:2 G4:2 D5:4 C#5:4', 58)
+    b += 32; p.mel('oboe', b, 'D5:3 C5:1 Bb4:4 A4:3 G4:1 E4:4 F4:3 E4:1 D4:4 Bb4:2 A4:2 A4:4', 62); p.pad('strings', b, 'Dm Bb F C Dm Bb Gm A', 53, 46); p.pad('oohs', b, 'Dm:8 F:8 Dm:8 Gm:4 A:4', 62, 40); p.bass('bass', b, 'Dm Bb F C Dm Bb Gm A', 26, 58); p.mel('bells', b, 'D4:16 D4:16', 44)
+    return p, s, b + 32
+
+
+def story_hope():
+    p = Piece(140, 11, 48)  # a bar is 1.71 s. One line on black (2 bars), four heroes (2 bars each), the four together (8), close (2), Amanda (4), fist (2), title
+    p.pad('trem', 0, 'Dm:4 A:4', 50, 40, 2); p.roll('timp', 2, 6, 38, 18, 118); p.roll('kit', 5, 3, 38, 16, 108); p.mel('horns', 0, 'D3:3 A3:1 C#4:4', 62); p.at = 8.0
+    for k in range(4): p.crash(k * 8, 114); p.note('taiko', k * 8, 2, 36, 120)
+    p.ost('cello', 0, 'Dm Dm Bb Bb F F C A', 38, ROCK, 84); p.ost('viola', 0, 'Dm Dm Bb Bb F F C A', 50, UP8, 68); p.drum('taiko', 0, 8, 'X..x..x.|X..x.xxx', 45, 90); p.drum('kit', 0, 8, '..x...x.', 38, 60); p.bass('bass', 0, 'Dm Dm Bb Bb F F C A', 28, 84); p.bass('tuba', 0, 'Dm Dm Bb Bb F F C A', 28, 78)
+    p.mel(['horns', 'tpt'], 0, 'D4:3 A4:1 D5!:4 D5:1.5 C5:.5 Bb4:2 F4:4 C5!:3 A4:1 F5!:4 E5:3 C5:1 C#5!:4', 98); p.pad('tbn', 0, 'Dm:8 Bb:8 F:8 C A', 48, 74)
+    b = 32; c = 'Dm Dm Bb Bb Gm Gm A A'; p.ost('cello', b, c, 38, ROCK, 58); p.ost('pizz', b, c, 50, UP8, 56); p.pad('strings', b, 'Dm:8 Bb:8 Gm:8 A:8', 53, 48); p.mel('horns', b, 'D4:3 E4:1 F4:4 D4:3 C4:1 Bb3:4 G4:3 F4:1 D4:4 E4:4 C#4:4', 68); p.drum('taiko', b, 8, 'X.......|x.....x.', 43, 62); p.bass('bass', b, c, 28, 60)
+    b = 64; p.mel(['horns', 'strings'], b, 'D4:2 F4:2 A4:4', 82); p.pad('strings', b, 'Bb C', 53, 60); p.roll('timp', b + 4, 4, 41, 24, 80); p.bass('bass', b, 'Bb C', 28, 70)
+    b = 72; c = 'F C/E Dm Bb'; p.mel('flute', b, 'A5:2 C6:2 G5:3 C5:1 F5:2 A5:2 D6:4', 70); p.ost('harp', b, c, 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.2); p.pad('strings', b, c, 57, 46); p.pad('oohs', b, c, 65, 42); p.bass('cello', b, c, 41, 50)
+    b = 88; p.ost('cello', b, 'Gm A', 38, (0, 0, 0, 0, 0, 0, 0, 0), 76, step=.25, dur=.22); p.ost('violin', b, 'Gm A', 62, UP8, 70, step=.25, dur=.22); p.mel(['horns', 'tbn'], b, 'G3:2 A3:2 Bb3:2 C#4!:2', 92); p.roll('timp', b, 8, 45, 30, 124); p.roll('kit', b + 4, 4, 38, 20, 116)
+    b = 96; p.crash(b, 124); p.note('taiko', b, 3, 36, 124); p.note('kit', b, 3, 35, 120); p.mel(['tpt', 'horns'], b, 'D5!:3 A4:.5 D5:.5 F5!:4 E5:2 C5:2 D5!:10', 104); p.mel('choir', b, 'D5:4 F5:4 E5:4 D5:10', 78); p.pad('tbn', b, 'Dm Bb C Dm:10', 50, 88); p.pad('strings', b, 'Dm Bb C Dm:10', 62, 82, 4); p.bass('tuba', b, 'Dm Bb C', 28, 90); p.note('tuba', b + 12, 10, 38, 90); p.note('bass', b + 12, 10, 26, 90); p.drum('taiko', b, 3, 'X..x..x.', 45, 92); p.crash(b + 12, 120); p.roll('timp', b + 12, 8, 38, 60, 100)
+    p.at = 0.0; return p, None, 130
+
+
+def boss():
+    p = Piece(156, 13); ch = 'Cm Cm Db Cm Cm Cm Ab G'; R = 'C3!:.5 C3:.25 C3:.25 -:.5 Eb3!:.5 -:.5 C3:.5 Db3!:.5 C3:.5'
+    def beat(at, n, v): p.drum('taiko', at, n, 'X.xX..x.|X.xX.xxx', 45, 84 + v); p.drum('kit', at, n, '..X...X.', 38, 60 + v); p.drum('kit', at, n, 'X..X..x.', 35, 80 + v)
+    b = 0; p.crash(b, 110); p.roll('timp', 0, 4, 36, 40, 120); p.drum('taiko', 4, 1, 'X.X.XXXX', 43, 96); p.mel(['tbn', 'tuba'], 0, 'C3!:4 Db3!:4', 100); b = 8
+    def riff(b, c, trs, v=92, hi=True):
+        for i, t in enumerate(trs): p.mel(['tbn_st', 'brass_st'], b + i * 4, riff_for(c.split()[i], R, ('Eb3', 'E3')), v, tr=t)
+        p.ost('cello', b, c, 36, (0, 0, 3, 0, 1, 0, 3, 2), 86, step=.5); p.ost('viola', b, c, 48, (0, 0, 2, 0, 3, 0, 2, 1), 70); p.bass('bass', b, c, 24, 88, pat=((0, 1.4), (1.5, .9), (3, .9)))
+    p.crash(b); riff(b, ch, (0, 0, 1, 0, 0, 0, -4, -5)); beat(b, 8, 0); p.pad('trem', b, 'Cm:8 Db:4 Cm:4 Cm:8 Ab:4 G:4', 60, 58); p.mel('choir', b + 16, 'G4!:2 -:2 Ab4!:2 -:2 C5!:2 Bb4:1 Ab4:1 B4!:4', 80); b += 32
+    T = 'C5!:1.5 D5:.5 Eb5:1 G5:1 F5!:3 Eb5:.5 D5:.5 Eb5!:1.5 D5:.5 C5:1 Ab4:1 G4:3 -:1 C5!:1.5 D5:.5 Eb5:1 C5:1 Ab5!:2 G5:1 F5:1 Eb5:1 D5:1 C5:1 Eb5:1 D5!:4'; TC = 'Cm Fm Ab G Cm Ab Fm G'
+    p.crash(b); p.mel('tpt', b, T, 98); p.mel('horns', b, T, 92, tr=-12); p.pad('tbn', b, TC, 48, 80); p.ost('violin', b, TC, 60, WIDE, 64); riffc = TC; p.ost('cello', b, TC, 36, ROCK, 86); p.bass('tuba', b, TC, 28, 84); p.bass('bass', b, TC, 28, 86, pat=((0, 1.4), (1.5, .9), (3, .9))); beat(b, 8, 4); b += 32
+    c = 'Fm Fm Gb Fm Db Db G G'; p.crash(b); riff(b, c, (5, 5, 6, 5, 1, 1, -5, -5), 94); beat(b, 8, 6); p.mel(['choir', 'horns'], b, 'C5!:3 Ab4:1 F5!:4 Gb5!:3 Eb5:1 F5!:4 Db5:3 F5:1 Ab5!:4 G5!:2 F5:2 D5!:4', 88); b += 32
+    c = 'Cm:8 Abmaj7:8 Fm:8 G:8'; p.pad('trem', b, c, 55, 54); p.pad('oohs', b, c, 62, 50); p.ost('pizz', b, 'Cm Cm Ab Ab Fm Fm G G', 48, (0, None, 2, None, 1, None, 3, 2), 72); p.mel('clar', b, 'G4:3 Ab4:1 G4:4 Eb5:3 D5:1 C5:4 Ab4:3 Bb4:1 C5:4 B4:4 D5:4', 74); p.drum('taiko', b, 8, 'X.......|x..x....', 40, 74); p.bass('bass', b, 'Cm Cm Ab Ab Fm Fm G G', 24, 66); p.roll('timp', b + 24, 8, 43, 24, 118); p.roll('kit', b + 28, 4, 38, 20, 110); b += 32
+    c = 'Dm Dm Eb Dm Dm Dm Bb A'; p.crash(b, 116); riff(b, c, (2, 2, 3, 2, 2, 2, -2, -3), 98); beat(b, 8, 8); p.mel(['tpt', 'horns'], b, 'D4:1.5 E4:.5 F4:1 A4:1 Bb4!:1.5 A4:.5 F4:2 Bb4!:1.5 A4:.5 G4:1 Bb4:1 A4:4 D4:1.5 E4:.5 F4:1 A4:1 D5!:2 C5:1 Bb4:1 D5:2 F5:2 E5!:2 C#5:2', 100); p.pad('choir', b, c, 57, 72); b += 32
+    p.crash(b); p.mel('tpt', b, T, 98, tr=2); p.mel(['horns', 'choir'], b, T, 88, tr=-10); d = 'Dm Gm Bb A Dm Bb Gm G'; p.pad('tbn', b, d, 48, 82); p.ost('violin', b, d, 62, WIDE, 66); p.ost('cello', b, d, 38, ROCK, 88); p.bass('tuba', b, d, 28, 86); p.bass('bass', b, d, 28, 88, pat=((0, 1.4), (1.5, .9), (3, .9))); beat(b, 8, 8); b += 32
+    return p, 8, b
+
+
+def victory():
+    p = Piece(126, 15, 55); p.roll('kit', 0, 1, 38, 40, 110); p.crash(1, 116); p.mel(['tpt', 'horns'], 1, 'D4!:.75 D4:.25 D4:.5 E4:.5 F#4!:1 A4:1 B4!:1.5 A4:.5 D5!:2 E5:1 D5:.5 E5:.5 F#5!:7', 102); p.pad('tbn', 1, 'D:4 G:2 Bb:2 C:2 D:7', 50, 88); p.pad('strings', 1, 'D:4 G:2 Bb:2 C:2 D:7', 62, 80, 4); p.pad('choir', 5, 'G:2 Bb:2 C:2 D:7', 57, 70); p.bass('tuba', 1, 'D:4 G:2 Bb:2 C:2 D:7', 28, 88); p.drum('taiko', 1, 2, 'X..x..x.|X...X...', 45, 92); p.roll('timp', 9, 2, 45, 50, 118); p.crash(11, 120); p.roll('timp', 11, 5, 38, 80, 60); p.ost('harp', 11, 'D:4', 50, (0, 1, 2, 3, 4, 5, 4, 5), 70, step=.25, dur=1.5)
+    return p, None, 22
+
+
+def gameover():
+    p = Piece(66, 17, 60); p.pad('strings', 0, 'Dm Bb Gm:2 A:2 Dm:6', 50, 54); p.mel('cello', 0, 'D4:1.5 E4:.5 F4:1 A4:1 Bb4:1.5 A4:.5 F4:2 G4:1 F4:1 E4:2 D4:5', 80, tr=-12); p.mel('horns', 8, 'D4:2 C#4:2 D4:5', 56); p.bass('bass', 0, 'Dm Bb Gm:2 A:2 Dm:6', 26, 60); p.note('taiko', 0, 3, 36, 84); p.note('taiko', 12, 3, 36, 74)
+    return p, None, 20
+
+
+TRACKS = dict(level1=level1, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
+LOUD = dict(level1=-17, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
+
+
+def join_loop(raw, start, body, fade=.4, early=.12):
+    """Fade the end of the loop into the sound just before its start, finishing a little early to allow for the
+    decoder's delay. After that point the file holds exactly what follows the jump back, so nothing clicks."""
+    x = array.array('f'); x.frombytes(raw); n = round(body * 44100) * 2; a = round((start + body - early - fade) * 44100) * 2; f = round(fade * 44100)
+    for i in range(f):
+        k = i / f; u, v = math.cos(k * math.pi / 2), math.sin(k * math.pi / 2)
+        for c in (0, 1): x[a + 2 * i + c] = x[a + 2 * i + c] * u + x[a + 2 * i + c - n] * v
+    e = a + 2 * f; x[e:] = x[e - n:len(x) - n]
+    return x.tobytes()
+
+
+def make(name, binary, tmp):
+    p, loop_from, end = TRACKS[name](); spb = 60 / p.bpm; total = end; parts = {k: list(v) for k, v in p.parts.items()}
+    if loop_from is not None:       # play the first bars of the loop again at the end, so the jump back lands on the same sound
+        body = end - loop_from; keep = 5 / spb
+        for k, v in parts.items(): v += [(b + body, d, q, vel) for b, d, q, vel in p.parts[k] if loop_from - .1 <= b < loop_from + keep]
+        total = end + keep
+    tracks = []
+    for k, v in parts.items():
+        src, gain, pan, send, early = INST[k]; t = dict(gain=gain, pan=pan, send=send, notes=[[max(0, b * spb - early), max(.05, d * spb + (early if d * spb > .4 else 0)), q, vel] for b, d, q, vel in v if d > 0])
+        if isinstance(src, str): t['exs'] = src
+        elif isinstance(src, tuple): t['drums'], t['dls'] = True, src[1]
+        else: t['dls'] = src
+        if len(t['notes']): tracks.append(t)
+    sec = total * spb + (0 if loop_from is not None else 3.2); js, wav = f'{tmp}/{name}.json', f'{tmp}/{name}.wav'; json.dump(dict(seconds=sec, reverb=p.reverb, tracks=tracks), open(js, 'w'))
+    subprocess.run([binary, js, wav], check=True); out = f'{ROOT}/audio/music/{name}.mp3'; os.makedirs(os.path.dirname(out), exist_ok=True)
+    # gentle tone shaping, then a fixed gain to the target loudness (measured first) and a limiter
+    eq = 'highpass=f=28,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3200:t=q:w=1.2:g=1.5,highshelf=f=8000:g=2'
+    m = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', eq + ',ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr; lufs = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', m)[-1])
+    fade = '' if loop_from is not None else f',afade=t=out:st={sec - 2.4:.2f}:d=2.4'
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', wav, '-af', f'{eq},volume={LOUD[name] - lufs:.2f}dB,alimiter=limit=0.89:level=false:attack=4:release=90{fade}', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    if loop_from is not None: raw = join_loop(raw, loop_from * spb + 3, (end - loop_from) * spb)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '44100', '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '160k', out], input=raw, check=True)
+    meta = dict(file=f'music/{name}.mp3')
+    if loop_from is not None: s = loop_from * spb + 3; n = round((end - loop_from) * spb * 44100) / 44100; meta.update(loopStart=round(s, 6), loopEnd=round(s + n, 6))
+    print(f'{name:12s} {sec:6.1f}s  loop {meta.get("loopStart", "-")} to {meta.get("loopEnd", "-")}  raw {lufs:.1f} LUFS  {os.path.getsize(out) // 1024} KB  {sum(len(t["notes"]) for t in tracks)} notes', flush=True); return name, meta
+
+
+if __name__ == '__main__':
+    names = sys.argv[2:] or list(TRACKS)
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as ex: res = dict(ex.map(lambda n: make(n, sys.argv[1], tmp), names))
+    f = f'{ROOT}/audio/audio.json'; d = json.load(open(f)) if os.path.exists(f) else dict(music={}, sfx={}); d['music'].update(res); json.dump(d, open(f, 'w'), indent=1)

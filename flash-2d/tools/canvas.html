@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><script>
+const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const loadImage = p => new Promise((ok, no) => {
+  const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('cannot load ' + p));
+  im.src = /^data:/.test(p) ? p : pathToFileURL(path.resolve(p)).href + '?' + Date.now();
+});
+const save = (c, p) => { fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true });
+  fs.writeFileSync(p, Buffer.from(c.toDataURL('image/png').split(',')[1], 'base64')); };
+window.__run = async (script, args) => {
+  try { const m = await import(pathToFileURL(script).href);
+    await m.default({ loadImage, save, canvas, args, log: (...a) => console.log(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')), fs, path });
+  } catch (e) { console.log('ERROR ' + (e.stack || e)); throw e; }
+};
+</script>

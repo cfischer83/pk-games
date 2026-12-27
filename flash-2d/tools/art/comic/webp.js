@@ -1,0 +1,3 @@
+// Saves a rendered figure as webp:  npx electron tools/canvas.mjs tools/art/comic/webp.js <in.png> <out.webp> [height] [quality .92] [rows to trim off the bottom]
+export default async ({ loadImage, canvas, args, log, fs, path }) => { const [src, out, h, q = 0.92, trim = 0] = args, im = await loadImage(src), sh = im.height - +trim, H = +h || sh, W = Math.round(im.width * H / sh), c = canvas(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, im.width, sh, 0, 0, W, H);
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, Buffer.from(c.toDataURL('image/webp', +q).split(',')[1], 'base64')); log(out, W + 'x' + H, Math.round(fs.statSync(out).size / 1024) + ' kB'); };

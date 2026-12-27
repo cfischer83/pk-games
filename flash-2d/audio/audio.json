@@ -1,0 +1,235 @@
+{
+ "music": {
+  "level1": {
+   "file": "music/level1.mp3",
+   "loopStart": 9.956522,
+   "loopEnd": 156.043483
+  },
+  "menu": {
+   "file": "music/menu.mp3",
+   "loopStart": 3,
+   "loopEnd": 105.857143
+  },
+  "story_peace": {
+   "file": "music/story_peace.mp3",
+   "loopStart": 15.631579,
+   "loopEnd": 66.157905
+  },
+  "story_dark": {
+   "file": "music/story_dark.mp3",
+   "loopStart": 33.0,
+   "loopEnd": 86.333333
+  },
+  "story_hope": {
+   "file": "music/story_hope.mp3"
+  },
+  "boss": {
+   "file": "music/boss.mp3",
+   "loopStart": 6.076923,
+   "loopEnd": 79.923068
+  },
+  "victory": {
+   "file": "music/victory.mp3"
+  },
+  "gameover": {
+   "file": "music/gameover.mp3"
+  }
+ },
+ "sfx": {
+  "jump": {
+   "file": "sfx/jump.wav"
+  },
+  "double": {
+   "file": "sfx/double.wav"
+  },
+  "land": {
+   "file": "sfx/land.wav"
+  },
+  "launch": {
+   "file": "sfx/launch.wav"
+  },
+  "rev": {
+   "file": "sfx/rev.wav"
+  },
+  "spindash": {
+   "file": "sfx/spindash.wav"
+  },
+  "roll": {
+   "file": "sfx/roll.wav"
+  },
+  "skid": {
+   "file": "sfx/skid.wav"
+  },
+  "airdash": {
+   "file": "sfx/airdash.wav"
+  },
+  "homing": {
+   "file": "sfx/homing.wav"
+  },
+  "laser": {
+   "file": "sfx/laser.wav"
+  },
+  "laserhit": {
+   "file": "sfx/laserhit.wav"
+  },
+  "clang": {
+   "file": "sfx/clang.wav"
+  },
+  "hit": {
+   "file": "sfx/hit.wav"
+  },
+  "boom": {
+   "file": "sfx/boom.wav"
+  },
+  "bigboom": {
+   "file": "sfx/bigboom.mp3"
+  },
+  "bomb": {
+   "file": "sfx/bomb.mp3"
+  },
+  "hurt": {
+   "file": "sfx/hurt.wav"
+  },
+  "die": {
+   "file": "sfx/die.mp3"
+  },
+  "bolt": {
+   "file": "sfx/bolt.wav"
+  },
+  "beacon": {
+   "file": "sfx/beacon.mp3"
+  },
+  "oneup": {
+   "file": "sfx/oneup.mp3"
+  },
+  "spring": {
+   "file": "sfx/spring.wav"
+  },
+  "boost": {
+   "file": "sfx/boost.wav"
+  },
+  "gate": {
+   "file": "sfx/gate.wav"
+  },
+  "zap": {
+   "file": "sfx/zap.wav"
+  },
+  "crack": {
+   "file": "sfx/crack.wav"
+  },
+  "crumble": {
+   "file": "sfx/crumble.wav"
+  },
+  "smash": {
+   "file": "sfx/smash.wav"
+  },
+  "aim": {
+   "file": "sfx/aim.wav"
+  },
+  "eshot": {
+   "file": "sfx/eshot.wav"
+  },
+  "dive": {
+   "file": "sfx/dive.wav"
+  },
+  "drop": {
+   "file": "sfx/drop.wav"
+  },
+  "pop": {
+   "file": "sfx/pop.wav"
+  },
+  "wizin": {
+   "file": "sfx/wizin.mp3"
+  },
+  "wizout": {
+   "file": "sfx/wizout.mp3"
+  },
+  "laugh": {
+   "file": "sfx/laugh.mp3"
+  },
+  "charge": {
+   "file": "sfx/charge.wav"
+  },
+  "orb": {
+   "file": "sfx/orb.wav"
+  },
+  "rain": {
+   "file": "sfx/rain.mp3"
+  },
+  "lance": {
+   "file": "sfx/lance.wav"
+  },
+  "burst": {
+   "file": "sfx/burst.mp3"
+  },
+  "tired": {
+   "file": "sfx/tired.mp3"
+  },
+  "bosshit": {
+   "file": "sfx/bosshit.mp3"
+  },
+  "bossdown": {
+   "file": "sfx/bossdown.mp3"
+  },
+  "menu_move": {
+   "file": "sfx/menu_move.wav"
+  },
+  "menu_ok": {
+   "file": "sfx/menu_ok.wav"
+  },
+  "menu_back": {
+   "file": "sfx/menu_back.wav"
+  },
+  "pause": {
+   "file": "sfx/pause.wav"
+  },
+  "tally": {
+   "file": "sfx/tally.wav"
+  },
+  "wind": {
+   "file": "sfx/wind.wav"
+  },
+  "fire": {
+   "file": "sfx/fire.wav"
+  },
+  "story_rumble": {
+   "file": "sfx/story_rumble.mp3"
+  },
+  "story_boom": {
+   "file": "sfx/story_boom.mp3"
+  },
+  "story_fire": {
+   "file": "sfx/story_fire.mp3"
+  },
+  "story_chain": {
+   "file": "sfx/story_chain.mp3"
+  },
+  "story_whoosh": {
+   "file": "sfx/story_whoosh.wav"
+  },
+  "story_hit": {
+   "file": "sfx/story_hit.mp3"
+  },
+  "shatter": {
+   "file": "sfx/shatter.mp3"
+  },
+  "collapse": {
+   "file": "sfx/collapse.mp3"
+  },
+  "overdrive": {
+   "file": "sfx/overdrive.wav"
+  },
+  "tubein": {
+   "file": "sfx/tubein.wav"
+  },
+  "strafe": {
+   "file": "sfx/strafe.mp3"
+  },
+  "beam": {
+   "file": "sfx/beam.wav"
+  },
+  "tube": {
+   "file": "sfx/tube.wav"
+  }
+ }
+}

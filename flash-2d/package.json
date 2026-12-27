@@ -1,0 +1,19 @@
+{
+  "name": "flash-the-raccoon",
+  "productName": "Flash The Raccoon",
+  "version": "0.1.0",
+  "description": "A fast 2D side-scroller. Free Planet Bannet by making sure it never fell.",
+  "type": "module",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "node tools/package.mjs",
+    "test": "node tools/bot.mjs",
+    "test:casual": "node tools/casual.mjs",
+    "art": "electron tools/canvas.mjs tools/art/sprites/build.js && electron tools/canvas.mjs tools/art/comic/logo.js && electron tools/canvas.mjs tools/art/comic/planets.js && electron tools/canvas.mjs tools/art/icon.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
