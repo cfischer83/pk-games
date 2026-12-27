@@ -3,6 +3,7 @@ html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavi
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #stage { position: fixed; inset: 0; }
 #stage canvas { position: absolute; display: block; }
+#stage canvas[hidden] { display: none; }
 #pixels { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
 #boot { position: fixed; inset: auto 0 12% 0; text-align: center; color: #8fd8e8; font: 600 18px/1 system-ui, sans-serif; letter-spacing: .2em; }
 #touch { position: fixed; inset: 0; pointer-events: none; opacity: var(--touch-alpha, .55); font: 700 13px/1 system-ui, sans-serif; }

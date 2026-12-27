@@ -41,7 +41,7 @@ class Game {
     this.input.endFrame(); this.frame++;
   }
   draw() {
-    if (this.scene) this.scene.draw(this.view);
+    if (this.scene && !this.busy) this.scene.draw(this.view);   // while busy, the old scene has already let go of its pictures
     if (this.fade > 0) {
       const c = this.view.ui; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = this.fade; c.fillStyle = '#000';
       c.fillRect(0, 0, this.view.uiCanvas.width, this.view.uiCanvas.height); c.restore();

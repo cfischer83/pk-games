@@ -177,7 +177,7 @@ export class PlayScene {
     const A = this.assets, w = this.w; if (this.results) return; const pop = this.hudPop > 0 ? this.hudPop-- : 0, sx = this.hudShake > 0 ? (this.hudShake--, Math.round((Math.random() - 0.5) * 4)) : 0;
     for (let i = 0; i < 3; i++) A.draw(g, i < w.player.bolts ? 'hud.bolt' : 'hud.bolt_empty', 0, 8 + i * 19 + sx + this.hx('hud.bolt'), 8 + this.hy('hud.bolt') - (pop && i === w.player.bolts - 1 ? 2 : 0));
     A.text(g, 'Score', 74, 8); A.text(g, String(w.score), 106, 8); A.text(g, 'Time', 74, 19); A.text(g, time(w.time), 106, 19);
-    A.draw(g, 'hud.life', 0, 8 + this.hx('hud.life'), 31 + this.hy('hud.life')); A.text(g, 'x ' + this.lives, 30, 37);
+    A.draw(g, 'hud.life', 0, 8 + this.hx('hud.life'), 31 + this.hy('hud.life')); A.text(g, 'x ' + this.lives, 40, 37);
     const b = w.boss; if (b && b.state !== 'intro' && !b.dead) { const x = Math.round(W / 2 - 52), y = W < 420 ? 32 : 9; A.draw(g, 'hud.bossbar', 0, x + this.hx('hud.bossbar'), y + this.hy('hud.bossbar')); g.fillStyle = '#240024'; g.fillRect(x + 4, y + 4, 116, 4); g.fillStyle = b.half ? '#ff486d' : '#48dada'; g.fillRect(x + 4, y + 4, Math.round(116 * b.hp / b.max), 4); A.draw(g, 'hud.wizard', 0, x - 20 + this.hx('hud.wizard'), y - 3 + this.hy('hud.wizard')); }
   }
   hx(n) { return this.assets.frame(n, 0)?.[4] ?? 0; } hy(n) { return this.assets.frame(n, 0)?.[5] ?? 0; }
