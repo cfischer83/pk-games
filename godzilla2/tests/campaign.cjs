@@ -9,6 +9,7 @@ async function loadGame(page) {
   await page.addInitScript(() => { window.requestAnimationFrame = () => 0 });
   await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href);
   await page.waitForFunction(() => G.mode === 'title', null, {polling:50, timeout:5000});
+  assert(await page.evaluate(()=>!window.gtag),'Local runs should not load GA4');
   await page.evaluate(()=>{muted=true});
 }
 async function verifyTouch(browser) {
@@ -78,7 +79,10 @@ async function verify(browser) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await loadGame(page);
-  const results = await page.evaluate(() => {
+  const orders=[[1,2,3],[1,3,2],[2,3,1],[2,1,3],[3,2,1],[3,1,2]];
+  const results = await page.evaluate(orders => {
+    window.analyticsCalls=[];
+    window.gtag=(...args)=>window.analyticsCalls.push(args);
     const runs = [];
     function tick(...keys) {
       for (const key of keys) if (!held(key)) tapped.add(key);
@@ -105,7 +109,7 @@ async function verify(browser) {
       }
       tick(...keys);
     }
-    for(const order of [[1,2,3],[1,3,2],[2,3,1],[2,1,3],[3,2,1],[3,1,2]]) {
+    for(const order of orders) {
       expect('title');
       tick('start');
       for (const id of [0,...order,4]) {
@@ -147,12 +151,21 @@ async function verify(browser) {
       tick('start');
     }
     return runs;
-  });
+  },orders);
+  const event=(id,action)=>['event','PlayGodzilla2',{
+    game_action:action, game_level:String(id+1), game_difficulty:'normal',
+    game_details:'normal:level'+(id+1)+':'+action
+  }];
+  const calls=()=>page.evaluate(()=>window.analyticsCalls.splice(0));
+  assert.deepEqual(await calls(),orders.flatMap(order=>[0,...order,4].flatMap(
+    id=>[event(id,'start'),event(id,'win')])));
   await page.evaluate(()=>{
     G.done=[];
     startField(0);
     G.schedule=[];
+    pause();resume();
   });
+  assert.deepEqual(await calls(),[event(0,'start')]);
   const step = n=>page.evaluate(n=>{ for(let i=0;i<n;i++)gameTick();draw() },n);
   const key = page.keyboard;
   await key.press('ArrowUp');
@@ -241,6 +254,10 @@ async function verify(browser) {
     restore();
     check(G.gun===4 && G.p.x===level().guns[3],'Fourth gun checkpoint was lost');
   });
+  assert.deepEqual(await calls(),[
+    event(0,'start'),event(0,'lose'),event(0,'start'),
+    ...[0,1,2,3,4].map(id=>event(id,'start')),event(4,'start')
+  ]);
   assert.deepEqual(errors, []);
   assert.equal(results.length, 6);
   console.table(results);

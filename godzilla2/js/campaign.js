@@ -67,6 +67,18 @@ const levels=[
 const G={mode:'loading',id:0,tick:0,age:0,choice:0,score:0,done:[],camera:0};
 const level=()=>levels[G.id];
 const upgrade=id=>G.done.includes(id);
+function pkAnalytics(action) {
+  // Keep each world's number stable across all six routes.
+  const number=String(G.id+1);
+  try {
+    window.gtag?.('event','PlayGodzilla2',{
+      game_action:action,
+      game_level:number,
+      game_difficulty:'normal',
+      game_details:'normal:level'+number+':'+action
+    });
+  } catch { /* A blocked tag must never interrupt the game. */ }
+}
 const saveKey='pk.godzilla2.lunar.v1';
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)) } catch {return null}
@@ -118,6 +130,7 @@ function startField(id,atBoss=false,midway=0) {
     inv:0,hurt:0,action:'',guard:false,block:0,jump:0,queue:0};
   Object.assign(G,{camera:0,tick:0,shake:0,hitStop:0,foes:[],shots:[],fx:[],boss:null,
     drops:[],kills:0,gun:0,spawn:0,flash:0,banner:0,hazard:0,warning:null,midway});
+  pkAnalytics('start');
   if (atBoss) {
     G.camera=l.length;G.gun=l.guns.length;G.p.x=l.length+78;
     faceBoss();
@@ -178,6 +191,7 @@ function finishStage() {
   if(G.id===4) {checkpoint=null;write(saveKey,null)}
   else save('map');
   mode('clear');
+  pkAnalytics('win');
   sound('roar');
 }
 function defeat() {
@@ -186,6 +200,7 @@ function defeat() {
   G.sinkFrom=G.p.y;
   G.nextBlast=1;
   mode('dying');
+  pkAnalytics('lose');
   sound('fall');
 }
 function sinkPlayer() {

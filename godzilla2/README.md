@@ -31,6 +31,14 @@ Continue and Retry use the last checkpoint. The game saves on world selection, a
 
 The ending plays automatically after the last stage. Tap the screen or press Enter during the scene to skip to the final score.
 
+## Analytics
+
+The hosted game uses the site's GA4 property. Filter for `PlayGodzilla2` to see `game_action` values of `start`, `win` and `lose`. A new attempt starts when a player enters a world or restores a playable checkpoint. Pausing, resuming and walking into the boss arena do not count as additional starts.
+
+`game_level` identifies the world regardless of play order. Tokyo is 1, Thalassa is 2, Viridia is 3, Pyros is 4 and Luna is 5. A win on level 5 means the player completed the campaign. `game_difficulty` is `normal` and `game_details` follows the original game's format, such as `normal:level5:win`.
+
+Opening a local file or playing on localhost or a loopback address skips the Google tag.
+
 ## Artwork and sound
 
 The playable character uses `img/dragon.png` directly. The other monster sheets come from the supplied `img` folder. The title portrait, vehicles, gun, explosion and terrain pieces in `art` are local copies from the original Godzilla project. Sprite reference and credits are available in the [Monster of Monsters catalog at The Spriters Resource](https://www.spriters-resource.com/nes/godzillamom/). No game assets are loaded from that site at runtime.
