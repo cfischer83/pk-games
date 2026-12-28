@@ -222,9 +222,6 @@
   "tubein": {
    "file": "sfx/tubein.wav"
   },
-  "strafe": {
-   "file": "sfx/strafe.mp3"
-  },
   "beam": {
    "file": "sfx/beam.wav"
   },

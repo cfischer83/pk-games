@@ -1,5 +1,6 @@
 // Keyboard, gamepad and touch, merged into one set of actions sampled once per game step.
 import { FIXED_KEYS } from './save.js';
+import { SwitchPad, isNintendo } from './switchpad.js';
 export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'homing', 'shoot', 'pause', 'confirm', 'back'];
 const MENU_KEYS = { confirm: ['Space'] };
 const PREVENT = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Backspace']);
@@ -36,6 +37,7 @@ export class Input {
     addEventListener('pointercancel', () => { this.pointer.down = false; });
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('gamepadconnected', e => { this.padName = e.gamepad.id; });
+    this.switchPad = new SwitchPad();
     this.setupTouch();
   }
   /** Forget everything that is held. The system can swallow a key's release (full screen, switching apps). */
@@ -70,7 +72,7 @@ export class Input {
   }
   pollPad(now) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = this.pad = [...pads].find(p => p && p.connected && p.buttons.length > 3) || null;
+    const pad = this.pad = [...pads].find(p => p && p.connected && p.buttons.length > 3) || this.switchPad.pad;
     if (!pad) return;
     this.padName = pad.id;
     const b = pad.buttons.map(q => q.pressed || q.value > 0.5);
@@ -85,7 +87,7 @@ export class Input {
     now.left ||= b[14] || ax < -dead; now.right ||= b[15] || ax > dead;
     now.up ||= b[12] || ay < -0.55; now.down ||= b[13] || ay > 0.55;
     for (const a in map) if (map[a].some(i => b[i])) now[a] = true;
-    now.confirm ||= !!b[0]; now.back ||= !!b[1];
+    const ok = isNintendo(pad.id) ? 1 : 0; now.confirm ||= !!b[ok]; now.back ||= !!b[1 - ok];      // Nintendo's A, on the right, is the one that means yes
   }
   /** Call once per fixed step. */
   sample() {

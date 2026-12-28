@@ -19,6 +19,8 @@ A fast 2D side-scroller. Runs as an Electron app and, from any web server, in a 
 | Arm laser | V | X / Square | Laser |
 | Pause | Esc or P | Menu / Options | Pause |
 
+On a Nintendo Switch Pro Controller the buttons sit in the same places: B jumps, A is the homing dash and Y is the laser. In menus A is OK and B is back. The app reads that controller itself (`js/core/switchpad.js`), because Chromium's support for it can fail over Bluetooth on macOS.
+
 Keys and buttons can be changed under Options. The arrow keys, Enter, Esc and Backspace always work and can't be reassigned.
 
 ## Where things are

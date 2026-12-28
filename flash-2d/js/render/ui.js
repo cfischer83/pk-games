@@ -1,18 +1,19 @@
 // Menu building blocks: a list that works the same with keys, a pad, a mouse or a finger.
 import { FIXED_KEYS } from '../core/save.js';
+import { isNintendo } from '../core/switchpad.js';
 import { drawText, measureText } from './lettering.js';
 export { drawText, measureText };
 export const C = { ink: '#0b0a16', panel: 'rgba(12,10,26,.82)', text: '#f3ecff', dim: '#a79bc4', blue: '#7fd4f7', yellow: '#ffd93d', red: '#ff5a4d', teal: '#4fe0c8' };
 
 const KEY = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'SPACE', ShiftLeft: 'L SHIFT', ShiftRight: 'R SHIFT', ControlLeft: 'L CTRL', ControlRight: 'R CTRL', AltLeft: 'L ALT', AltRight: 'R ALT', MetaLeft: 'L CMD', MetaRight: 'R CMD', Escape: 'ESC', Enter: 'ENTER', Backspace: 'BACKSPACE', Tab: 'TAB', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Minus: '-', Equal: '+' };
 export const keyName = c => KEY[c] ?? c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase();
-const XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'LS', 'RS'], PS = ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3'];
-export const padName = (i, id = '') => (/054c|dual(shock|sense)|playstation/i.test(id) ? PS : XB)[i] ?? 'BUTTON ' + i;
+const XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'LS', 'RS'], PS = ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3'], NS = ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'LS', 'RS'];
+export const padName = (i, id = '') => (/054c|dual(shock|sense)|playstation/i.test(id) ? PS : isNintendo(id) ? NS : XB)[i] ?? 'BUTTON ' + i;
 /** What to press for an action, on whatever is being used right now. */
 export function promptFor(game, action) {
   const { device, padName: id } = game.input, s = game.settings;
   if (device === 'touch') return { jump: 'JUMP', homing: 'DASH', shoot: 'LASER', down: 'STICK ↓', pause: 'PAUSE', confirm: 'TAP' }[action] ?? action.toUpperCase();
-  if (device === 'gamepad') return action === 'down' ? '↓' : action === 'confirm' ? padName(0, id) : (s.pad[action] || []).slice(0, 1).map(b => padName(b, id)).join('');
+  if (device === 'gamepad') return action === 'down' ? '↓' : action === 'confirm' || action === 'back' ? padName((action === 'back') !== isNintendo(id) ? 1 : 0, id) : (s.pad[action] || []).slice(0, 1).map(b => padName(b, id)).join('');
   return keyName(FIXED_KEYS[action]?.[0] ?? s.keys[action]?.[0] ?? '?');
 }
 

@@ -70,20 +70,5 @@ export class Pane extends Thing {
   constructor(x, y, o) { super(x, y - (o.h ?? 96), o); this.w = 12; this.hh = o.h ?? 96; this.box = this.pane = true; this.kind = o.kind ?? 'glass'; this.dx = this.dy = 0; this.anim = 'pane'; }
   smash(w, p) { if (this.gone) return; this.gone = this.broken = true; this.dir = (p?.gs || p?.vx || 1) < 0 ? -1 : 1; w.emit('shatter', { x: this.x, y: this.y + this.hh / 2 }, { h: this.hh, dir: this.dir, kind: this.kind }); w.shake(2.5); w.addScore(10, this); }
 }
-/** A pyramid that swoops in and rakes the road just behind Flash. It only catches him if he dawdles. */
-export class Strafe extends Thing {
-  constructor(x, y, o) { super(x, y, o); this.x1 = x + (o.len ?? 1800); this.on = false; this.far = true; this.anim = 'strafe'; }
-  update(w) {
-    super.update(); const p = w.player;
-    if (!this.on) { if (!this.spent && p.x > this.x0() && p.x < this.x1 - 400 && !p.dead) { this.on = true; this.st = 0; this.bx = p.x - 330; w.emit('strafe', p); } return; }
-    this.st++; const loop = !!p.run?.loopAt(p.s), slow = p.speed < 3.4 && !loop && !p.ride; this.slow = slow ? (this.slow || 0) + 1 : Math.max(0, (this.slow || 0) - 3);
-    // Stays a little way behind; only someone who stands around for a second or so is caught
-    const lag = 168 - Math.max(0, this.slow - 45) * 4, want = p.x - lag; this.bx += Math.max(0, Math.min(17, (want - this.bx) * 0.22)); const safe = loop || lag > 110;
-    if (this.st > 50) { const f = w.terrain.floorBelow(this.bx, p.y - 260, 700); this.fy = f ? f.y : p.y + 60; if (this.st % 5 === 0) { w.emit('raze', { x: this.bx + (w.rand() - 0.5) * 26, y: this.fy }); w.shake(1.6); } if (!safe && Math.abs(p.x - this.bx) < 24 && !p.dead) { if (p.hurt(w, this.bx)) this.stop(); } } else this.fy = null;
-    if (this.bx >= this.x1 || p.x > this.x1 + 260 || p.dead) this.stop();
-  }
-  x0() { return this.x; }
-  stop() { this.on = false; this.spent = true; this.leave = 60; }
-}
-export const OBJECTS = { bolt: Bolt, spring: Spring, booster: Booster, spikes: Spikes, gate: Gate, beacon: Beacon, strafe: Strafe };
+export const OBJECTS = { bolt: Bolt, spring: Spring, booster: Booster, spikes: Spikes, gate: Gate, beacon: Beacon };
 export const SOLIDS = { platform: Platform, crumble: Crumble, crate: Crate, pane: Pane };

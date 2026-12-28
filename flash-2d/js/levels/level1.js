@@ -113,8 +113,8 @@ function build(L) {
   // Off the roof and straight down the side of the building, faster and faster
   const hi = L.rail(topRun.x, topB, { joinL: true }); hi.flat(330).pad(10.5, -60).arc(110, -90); const fall = low.y - 5 - hi.y - 230; hi.pad(12.5, 0).ahead(fall / 2).pad(14, 0).ahead(fall / 2).arc(230, 90).flat(40);
   L.facade(topRun.x - 20, topB, 460, low.y - topB + 500);
-  // Then the pyramid finds you
-  low.flat(620).pad(15).put('strafe', -240, 0, { len: 3100 }).waves(900, 2, 90).put('bolt', -450, 38).flat(120).loop(140, 48).flat(180).pad(14).flat(420).put('crawler', -230, 0, { range: 0 }).put('crawler', -175, 0, { range: 0 }).put('crawler', -120, 0, { range: 0 }).to(700, 210).flat(150).loop(112, 40).flat(240).to(520, -110).flat(120).pad(14);
+  // and straight into the valley
+  low.flat(620).pad(15).waves(900, 2, 90).put('bolt', -450, 38).flat(120).loop(140, 48).flat(180).pad(14).flat(420).put('crawler', -230, 0, { range: 0 }).put('crawler', -175, 0, { range: 0 }).put('crawler', -120, 0, { range: 0 }).to(700, 210).flat(150).loop(112, 40).flat(240).to(520, -110).flat(120).pad(14);
   g = low; const eC = { x: g.x, y: g.y };
   g.look('deck2', 46).ramp(280, -70);
   // High line: two office blocks back to back, then the coaster

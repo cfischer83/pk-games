@@ -5,14 +5,14 @@ import { setup, done, mix, hex, css, clamp, lerp, sstep, rng, noise2, hash2, rul
 
 export default async env => {
   const p = setup(env, 4000, 1700), { g } = p, R = rng(41), nz = noise2(6), hs = hash2(9);
-  const TH = 30 * Math.PI / 180, F = 1500, CX = 1750, CY = 850, Y = 1, ct = Math.cos(TH), st = Math.sin(TH), XE = 1.75, ZF = 12, ZN = 0.3, X0 = -9;
+  const TH = 30 * Math.PI / 180, F = 1500, CX = 2700, CY = 850, Y = 1, ct = Math.cos(TH), st = Math.sin(TH), XE = 1.75, ZF = 12, ZN = 0.3, X0 = -22;
   const P = (x, y, z) => { const zc = y * st + z * ct, yc = y * ct - z * st; return [CX + F * x / zc, CY - F * yc / zc]; };
-  g.save(); g.translate(2000, 850); g.rotate(-0.045); g.translate(-2000, -850);
+  const TIP = -0.025; g.save(); g.translate(2000, 850); g.rotate(TIP); g.translate(-2000, -850);
   // plates: the plane is cut again and again; early cuts leave wide trenches, later ones narrow seams
-  const plates = [], cut = (x0, z0, x1, z1, d) => { const w = x1 - x0, l = z1 - z0, big = Math.max(w, l), near = (z0 + z1) / 2 < 3; if (d > 9 || big < (near ? 0.22 : 0.5) * (1 + (z0 + z1) / 14) || (d > 3 && R() < 0.1)) { plates.push({ x0, z0, x1, z1, th: 0.03 + 0.1 * R() ** 2, tone: Math.floor(R() * 4), k: R() }); return; }
+  const plates = [], cut = (x0, z0, x1, z1, d) => { const w = x1 - x0, l = z1 - z0, big = Math.max(w, l), near = (z0 + z1) / 2 < 3; if (d > 13 || big < (near ? 0.22 : 0.5) * (1 + (z0 + z1) / 14) || (d > 3 && R() < 0.1)) { plates.push({ x0, z0, x1, z1, th: 0.03 + 0.1 * R() ** 2, tone: Math.floor(R() * 4), k: R() }); return; }
     const gap = Math.max(0.012, (d < 2 ? 0.3 : d < 4 ? 0.1 : 0.03) * (0.6 + 0.8 * R())), t = 0.3 + 0.4 * R(); if ((w > l * (0.7 + 0.6 * R()))) { const m = x0 + w * t; cut(x0, z0, m - gap / 2, z1, d + 1); cut(m + gap / 2, z0, x1, z1, d + 1); } else { const m = z0 + l * t; cut(x0, z0, x1, m - gap / 2, d + 1); cut(x0, m + gap / 2, x1, z1, d + 1); } };
   // the black of the channels first
-  poly(g, [P(X0, Y, ZN), P(XE, Y, ZN), P(XE, Y, ZF), P(X0, Y, ZF)], '#06060b'); cut(X0, ZN, XE, ZF, 0); plates.sort((a, b) => b.z0 - a.z0);
+  poly(g, [P(X0, Y, ZN), P(XE, Y, ZN), P(XE + 0.3, Y, ZN), P(XE + 0.3, Y, ZF * 0.98), P(XE, Y - 0.03, ZF), P(X0, Y - 0.03, ZF)], '#06060b'); cut(X0, ZN, XE, ZF, 0); plates.sort((a, b) => b.z0 - a.z0);
   const far = z => sstep(1.5, 11, z), steel = ['#454a62', '#383d54', '#525670', '#2c3046'].map(hex), hazeC = hex('#8e8cb8'), sunC = hex('#ffc47c'), lights = [];
   for (const q of plates) { const zc = (q.z0 + q.z1) / 2, xc = (q.x0 + q.x1) / 2, f = far(zc), dim = 0.42 + 0.58 * sstep(0.4, 3.5, zc), lw = clamp(2.6 / (zc * 0.55 + 0.5), 0.5, 3.4), yb = Y - q.th, a = P(q.x0, yb, q.z0), b = P(q.x1, yb, q.z0), c = P(q.x1, yb, q.z1), d = P(q.x0, yb, q.z1), ink = css(mix(hex(INK), hazeC, f * 0.5));
     if (Math.max(a[0], b[0], c[0], d[0]) < -300 || Math.min(a[0], b[0], c[0], d[0]) > 4300 || Math.min(a[1], b[1]) > 2000 || Math.max(c[1], d[1]) < -300) continue;
@@ -53,6 +53,6 @@ export default async env => {
   g.restore();
   atop(p, q => { q.fillStyle = vgrad(q, 0, 1700, [[0, 'rgba(4,4,10,0.72)'], [0.42, 'rgba(6,6,14,0.3)'], [0.8, 'rgba(10,10,24,0)']]); q.fillRect(0, 0, 4000, 1700); q.fillStyle = rgrad(q, 300, 1500, 1500, [[0, 'rgba(255,190,120,0.2)'], [1, 'rgba(255,190,120,0)']]); q.fillRect(0, 0, 4000, 1700); });
   grain(p, 0.055, 3, 110);
-  const rot = (q) => { const c = Math.cos(-0.045), s = Math.sin(-0.045), x = q[0] - 2000, y = q[1] - 850; return [Math.round(2000 + x * c - y * s), Math.round(850 + x * s + y * c)]; };
+  const rot = (q) => { const c = Math.cos(TIP), s = Math.sin(TIP), x = q[0] - 2000, y = q[1] - 850; return [Math.round(2000 + x * c - y * s), Math.round(850 + x * s + y * c)]; };
   done(env, p, 'pyramid_under', { farEdge: [rot(P(-3.2, Y, ZF)), rot(P(XE, Y, ZF))], sideEdge: [rot(P(XE, Y, ZF)), rot(P(XE, Y, 0.9))] });
 };

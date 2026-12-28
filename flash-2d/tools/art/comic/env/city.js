@@ -7,10 +7,12 @@ export const DAY = { ruin: false, sun: [-0.9, 0.25], lit: ['#f4dcae', '#eebf8e',
 export const DUSK = { ...DAY, lit: ['#5a4058', '#684654', '#4a4064', '#70504e', '#544a6c'], glass: ['#3a4a78', '#34586a'], hi: '#ffb878', shadeTo: '#1e1636', black: '#0c0916', win: '#0e0a1c', top: '#a8705c', rim: '#ffc070', rimW: 1.9, edge: '#ffb866', domeC: ['#3c4a74', '#463e68'], litWin: 0.16, reflect: 0.05, castA: 0.7, blackLift: 0.12, lw: 1.5 };
 export const RUIN = { ruin: true, sun: [-0.9, 0.25], lit: ['#3e3a46', '#37313f', '#463c38', '#323440', '#40363c'], glass: ['#30384a'], hi: '#746c7a', shadeTo: '#1a1420', black: '#09070e', win: '#07060a', amber: '#ff7a2a', reflC: '#6a5a60', top: '#39333f', rim: '#ff6a26', rimW: 1.2, dots: '#ff5a2a', domeC: ['#353c54', '#3c3650', '#2e4048'], ink: '#060509', litWin: 0.012, reflect: 0, castA: 0.75, blackLift: 0.1, winMix: 0.9, lw: 1.5 };
 
+// No block may rise more than a little above the horizon, so that The Tower stands far above all of them.
+const low = (h, z, r, k0, k1) => Math.min(h, 150 + z * lerp(k0, k1, r));
 const LAYERS = {
-  far: { h: 900, hy: 600, z0: 1300, z1: 11000, pitch: 150, size: [55, 115], fill: 0.86, domes: 0.2, height: (x, z, r, r2) => z < 2600 ? 30 + 70 * r : (r2 < 0.1 ? 380 + 420 * r : 90 + 200 * r * r + 60 * r2) * (0.75 + 0.5 * sstep(9000, 3000, z)), haze: z => 0.34 + 0.44 * sstep(2500, 10000, z) },
-  mid: { h: 1200, hy: 780, z0: 400, z1: 2500, pitch: 96, size: [40, 82], fill: 0.84, domes: 0.16, height: (x, z, r, r2) => z < 640 ? 50 + 80 * r : (120 + 330 * (0.35 + 0.65 * sstep(0.1, 0.75, Math.abs(x) / (z * 0.7))) * (0.35 + 0.65 * r)) * (r2 < 0.12 ? 1.45 : 1), haze: z => 0.04 + 0.26 * sstep(500, 2500, z) },
-  near: { h: 1100, hy: 250, z0: 85, z1: 900, pitch: 80, size: [40, 76], fill: 0.88, domes: 0.06, height: (x, z, r, r2) => r2 < 0.3 && Math.abs(x / z) > 0.42 ? 150 + 60 * r : z > 560 ? 90 + 80 * r : 58 + 70 * r * (0.5 + Math.min(1, Math.abs(x / z) * 1.6)), haze: z => 0.16 * sstep(200, 900, z) },
+  far: { h: 900, hy: 600, z0: 1300, z1: 11000, pitch: 150, size: [55, 115], fill: 0.86, domes: 0.2, height: (x, z, r, r2) => z < 2600 ? 30 + 70 * r : low((r2 < 0.1 ? 380 + 420 * r : 90 + 200 * r * r + 60 * r2) * (0.75 + 0.5 * sstep(9000, 3000, z)), z, r, 0.02, r2 < 0.1 ? 0.085 : 0.05), haze: z => 0.34 + 0.44 * sstep(2500, 10000, z) },
+  mid: { h: 1200, hy: 780, z0: 400, z1: 2500, pitch: 96, size: [40, 82], fill: 0.84, domes: 0.16, height: (x, z, r, r2) => z < 640 ? 50 + 80 * r : low((120 + 330 * (0.35 + 0.65 * sstep(0.1, 0.75, Math.abs(x) / (z * 0.7))) * (0.35 + 0.65 * r)) * (r2 < 0.12 ? 1.45 : 1), z, r, 0.0, r2 < 0.12 ? 0.12 : 0.085), haze: z => 0.04 + 0.26 * sstep(500, 2500, z) },
+  near: { h: 1100, hy: 250, z0: 85, z1: 900, pitch: 80, size: [40, 76], fill: 0.88, domes: 0.06, height: (x, z, r, r2) => r2 < 0.3 && Math.abs(x / z) > 0.42 && z > 260 ? 125 + 30 * r : z > 560 ? 90 + 65 * r : 58 + 60 * r * (0.5 + Math.min(1, Math.abs(x / z) * 1.6)), haze: z => 0.16 * sstep(200, 900, z) },
 };
 
 export default async env => {

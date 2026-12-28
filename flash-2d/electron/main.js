@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,8 @@ ipcMain.on('quit', () => app.quit());
 
 app.whenReady().then(() => {
   serveGame();
+  // Lets the game read a Switch Pro Controller directly, and no other device (see js/core/switchpad.js).
+  session.defaultSession.setDevicePermissionHandler(({ deviceType, origin, device }) => deviceType === 'hid' && origin.replace(/\/$/, '') === 'app://game' && device.vendorId === 0x057e && device.productId === 0x2009);
   // A short menu: the standard one binds keys the game wants.
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),

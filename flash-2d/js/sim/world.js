@@ -161,7 +161,7 @@ export class World {
   bottomAt(x) { const b = this.level.bottom, k = Math.max(0, Math.min(b.length - 1.001, x / COL)), i = Math.floor(k); return b[i] + (b[i + 1] - b[i]) * (k - i); }
   camTo(snap) {
     const p = this.player, c = this.cam; if (p.dead) return;
-    const v = p.ground ? p.gs * p.tx : p.vx; const chased = p.run && this.bridges.some(b => b.on && b.run === p.run) || this.objs.some(o => o.type === 'strafe' && o.on); this.ahead = (this.ahead ?? 0) + (Math.max(-78, Math.min(chased ? -24 : 78, v * 9)) - (this.ahead ?? 0)) * 0.05;
+    const v = p.ground ? p.gs * p.tx : p.vx; const chased = p.run && this.bridges.some(b => b.on && b.run === p.run); this.ahead = (this.ahead ?? 0) + (Math.max(-78, Math.min(chased ? -24 : 78, v * 9)) - (this.ahead ?? 0)) * 0.05;
     const wantLook = p.lookup ? -64 : p.crouch && !p.charging ? 56 : 0; this.lookT = wantLook ? (this.lookT || 0) + 1 : 0; this.look += ((this.lookT > 45 ? wantLook : 0) - this.look) * 0.08;
     let tx = p.x + this.ahead - this.viewW / 2, ty = p.y + (p.ball ? -6 : 0) - VIEW_H * 0.56 + this.look;
     if (this.lock) tx = this.lock.x;

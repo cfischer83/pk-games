@@ -6,7 +6,9 @@ import { WORK, setup, done, featherTone, ramp, mix, hex, clamp, lerp, sstep, rng
 const CX = 550, EYE = 2750, TILT = 0.34;
 const PROF = [[40, 1.2], [200, 3], [300, 4.5], [300.01, 10], [316, 10], [316.01, 5.5], [430, 7], [430.01, 13], [452, 13], [452.01, 8], [540, 10], [560, 16], [640, 60], [720, 116], [800, 186], [806, 204], [822, 204], [826, 192], [880, 198], [900, 230], [960, 318], [1000, 350], [1010, 357], [1046, 357], [1056, 348], [1075, 300], [1100, 235], [1130, 170], [1165, 115], [1200, 84], [1204, 92], [1228, 92], [1232, 70], [1232.01, 64], [1500, 80], [1700, 104], [1800, 128], [1880, 160], [1960, 200], [2040, 228], [2200, 246], [2600, 262]];
 const profile = v => { if (v <= PROF[0][0]) return 0; for (let i = 1; i < PROF.length; i++) if (v <= PROF[i][0]) { const a = PROF[i - 1], b = PROF[i]; return lerp(a[1], b[1], (v - a[0]) / (b[0] - a[0])); } return PROF.at(-1)[1]; };
-let ABOVE = false; const tilt = v => ABOVE ? -0.5 : TILT * (EYE - v) / EYE;
+// From above, how far each ring opens is worked out for the camera in above.js (2500 m up, looking 30 degrees down, The Tower 10 km off):
+// edge-on at the spire, which is level with the eye, and opening slowly towards the ground, like the roofs around it.
+let ABOVE = false; const tilt = v => { if (!ABOVE) return TILT * (EYE - v) / EYE; const drop = 2500 * clamp((v - 40) / 2560, 0, 1); return -drop / (10000 * Math.cos(Math.PI / 6) + drop * Math.sin(Math.PI / 6)); };
 // peaks: tip, outer base, ridge base, inner knee, bottom centre (x from the axis)
 const PK = { T: [150, 1830], O: [520, 2600], R: [262, 2600], K: [0, 2360], B: [0, 2600] };
 const side = (a, b, x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);

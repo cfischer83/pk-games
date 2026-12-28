@@ -16,7 +16,7 @@ export class PlayScene {
   async load() {
     const a = this.assets = this.game.assets; await a.loadSprites(); this.level = buildLevel(this.def); this.back = new Backdrop(this.def.backdrop); await this.back.load(a);
     this.art = new TerrainArt(this.level, a); this.props = scatterProps(this.level, a); const n = this.level.bottom.length; this.base = Array.from({ length: n }, (_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 50); j <= Math.min(n - 1, i + 50); j += 4) { s += this.level.bottom[j]; k++; } return s / k - 224; });
-    this.pyr = await a.image('img/enemy/pyramid_large.png'); this.wide = document.createElement('canvas'); this.wctx = this.wide.getContext('2d');
+    this.wide = document.createElement('canvas'); this.wctx = this.wide.getContext('2d');
     this.game.audio.preloadMusic(this.def.music); this.game.audio.preloadMusic(this.def.bossMusic); this.spawn();
   }
   enter() { this.game.audio.music(this.def.music, { fade: 1 }); }
@@ -87,7 +87,6 @@ export class PlayScene {
       case 'slab': s('crack', { vol: 0.7, gap: 0.12 }); fx.add('fx.smoke', e.x, e.y + 14, { vy: 0.4 }); fx.spray(e.x, e.y + 10, 5, STEEL, { v: 2, up: 0.5 }); w.shake(1.6); break;
       case 'shatter': s(e.kind === 'fence' ? 'smash' : 'shatter', { gap: 0.02 }); fx.shatter(e.x, e.y, e.h, e.dir, e.kind === 'fence' ? STEEL : ['#ffffff', '#b6ffff', '#91b6da', '#48dada', '#6d91b6']); this.game.input.rumble(0.5, 0.8, 90); break;
       case 'tubein': s('tubein'); break; case 'tubeout': s('spindash'); s('boost', { vol: 0.7 }); fx.add('fx.teleport', e.x, e.y); fx.spray(e.x, e.y, 14, CYAN, { v: 5 }); break;
-      case 'strafe': a.sfx('strafe'); break; case 'raze': s('boom', { vol: 0.55, gap: 0.16 }); fx.add('fx.explosion', e.x, e.y - 8); fx.spray(e.x, e.y - 4, 6, FIRE, { v: 3.5, up: 2 }); break;
       case 'overdrive': s('overdrive', { gap: 0.8 }); this.burst = { x: e.x, y: e.y, t: 0 }; break;
       case 'spring': s('spring'); break; case 'boost': s('boost'); fx.add('fx.spindust', p.x - f * 8, feet, { flip: f < 0 }); break;
       case 'gateon': s('gate', { vol: 0.5 }); break; case 'zapon': s('zap', { vol: 0.5 }); break; case 'crack': s('crack'); break;
@@ -126,7 +125,7 @@ export class PlayScene {
     for (const v of w.visits) if (!v.hidden && vis(v.x, v.y, 80)) this.wizard(g, v, cam);
     if (w.boss && !w.boss.hidden && !w.boss.dead) this.wizard(g, w.boss, cam);
     if (w.boss) for (const x of w.boss.marks) A.draw(g, 'rain.mark', this.t * 0.15, x - cam.x, w.boss.floor - cam.y - 2);
-    this.player(g, cam); art.draw(g, cam, W, H, 'front'); for (const o of w.objs) if (o.type === 'strafe' && (o.on || o.leave > 0)) this.strafe(g, o, cam);
+    this.player(g, cam); art.draw(g, cam, W, H, 'front');
     for (const s of w.pshots) A.draw(g, 'laser.beam', this.t * 0.4, s.x - cam.x, s.y - cam.y, { flip: s.face < 0, rot: s.angle });
     for (const s of w.eshots) A.draw(g, { shot: 'drone.shot', orb: 'orb.fly', big: 'orb.big', rain: 'rain.fall', bomb: 'bomb.fall', roller: 'orb.fly' }[s.kind], s.t * 0.25, s.x - cam.x, s.y - cam.y, { flip: s.vx < 0 });
     if (p.lockOn && !p.dead && !w.won) A.draw(g, 'fx.reticle', this.t * 0.2, p.lockOn.x - cam.x, p.lockOn.y - cam.y);
@@ -142,19 +141,13 @@ export class PlayScene {
     const f = 1.7, off = w.cam.x * f, gap = 760; for (let k = Math.floor(off / gap) - 1; k * gap < off + W + 200; k++) { const h = Math.abs(Math.sin(k * 127.1) * 43758.5) % 1, x = Math.round(k * gap + h * 300 - off); g.globalAlpha = 0.85 * this.rushA; g.fillStyle = '#0a0713'; if (h < 0.4) { g.fillRect(x, 0, 13, 224); g.fillRect(x + 34, 0, 9, 224); for (let y = -20; y < 230; y += 46) { g.beginPath(); g.moveTo(x + 10, y); g.lineTo(x + 36, y + 40); g.lineTo(x + 36, y + 46); g.lineTo(x + 10, y + 6); g.fill(); } } else if (h < 0.7) { g.fillRect(x, 60, 7, 164); g.fillRect(x, 60, 74, 6); g.fillRect(x + 60, 60, 16, 12); g.fillRect(x + 7, 96, 26, 4); } else { g.fillRect(x - 40, 0, 210, 9); g.fillRect(x, 0, 8, 34); g.fillRect(x + 96, 0, 6, 52); } }
     g.fillStyle = '#d8f4ff'; const n = Math.round(9 * this.rushA), dx = (p.ground ? p.gs * p.tx : p.vx) < 0 ? -1 : 1; for (let i = 0; i < n; i++) { const s = (Math.sin(i * 91.7 + Math.floor(this.t / 5) * 13.3) * 43758.5) % 1, r = Math.abs(s); g.globalAlpha = 0.1 + 0.2 * r; g.fillRect(((r * 977 + i * 61 - dx * (this.t % 5) * 60) % (W + 80) + W + 80) % (W + 80) - 40, (r * 5417) % 224, 26 + v * 3, 1); } g.restore();
   }
-  /** The pyramid overhead and its beam. */
-  strafe(g, o, cam) {
-    const p = this.w.player, im = this.pyr; if (!im) return; if (o.on) { const n = Math.min(30, Math.max(0, o.st - (o.seen ?? o.st))); o.seen = o.st; o.dip = Math.max(0, 260 - 7 * o.st); o.gy = (o.gy ?? p.y) + ((o.fy ?? p.y) - (o.gy ?? p.y)) * (1 - 0.88 ** n); } else { o.leave--; o.dip += 6; }
-    const x = Math.round(o.bx - cam.x), y = Math.round(Math.max(-8, o.gy - 236 - cam.y) - o.dip + Math.sin(this.t * 0.05) * 4); if (o.fy && o.on) { const h = o.fy - cam.y - y - 90, w0 = 9 + (this.t % 4 < 2 ? 3 : 0); g.globalAlpha = 0.28; g.fillStyle = '#ff6d00'; g.fillRect(x - w0 - 7, y + 90, w0 * 2 + 14, h); g.globalAlpha = 0.8; g.fillStyle = '#ffb624'; g.fillRect(x - w0, y + 90, w0 * 2, h); g.globalAlpha = 1; g.fillStyle = '#fffbd8'; g.fillRect(x - w0 / 2, y + 90, w0, h); }
-    g.drawImage(im, (Math.floor(this.t / 8) % 4) * 128, 0, 128, 100, x - 64, y, 128, 100);
-  }
   panel(g, o, cam) {
     const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y), h = o.hh; g.fillStyle = '#24244a'; g.fillRect(x - 7, y - 4, 14, 5); g.fillRect(x - 7, y + h - 3, 14, 4); if (o.gone) { g.fillStyle = '#91b6da'; g.fillRect(x - 3, y + 1, 2, 7); g.fillRect(x + 1, y + 1, 2, 4); g.fillRect(x - 1, y + h - 9, 2, 6); return; }
     if (o.kind === 'fence') { g.fillStyle = '#6d6d91'; for (let k = 0; k < h; k += 8) { g.fillRect(x - 3, y + k, 6, 1); g.fillRect(x - 3 + (k / 8 % 2) * 4, y + k, 2, 8); } return; }
     g.globalAlpha = 0.42; g.fillStyle = '#91dada'; g.fillRect(x - 4, y, 8, h); g.globalAlpha = 1; g.fillStyle = '#dbffff'; g.fillRect(x - 4, y, 1, h); g.fillRect(x + 3, y, 1, h); for (let k = 14; k < h; k += 38) { g.fillRect(x - 2, y + k, 1, 14); g.fillRect(x, y + k + 4, 1, 14); }
   }
   object(g, o, cam, at) {
-    if (o.type === 'strafe') return; const A = this.assets, x = o.x - cam.x, y = o.y - cam.y;
+    const A = this.assets, x = o.x - cam.x, y = o.y - cam.y;
     if (o.type === 'gate') {
       const em = 'gate.emitter'; if (o.on) for (let k = 12; k < o.h - 8; k += 32) { const a = A.anims['gate.beam'], f = A.frame('gate.beam', this.t * 0.4); if (!f) break; const im = A.images[a.img], hh = Math.min(32, o.h - 12 - k); g.drawImage(im, f[0], f[1], f[2], hh, Math.round(x - f[4]), Math.round(y - o.h + k), f[2], hh); }
       else if (o.warn && this.t % 6 < 3) { g.fillStyle = '#ff4848'; g.fillRect(Math.round(x), Math.round(y - o.h + 12), 1, o.h - 24); }

@@ -1,16 +1,21 @@
 // Flash with the team, one foot up and the robot arm forward: placed by eye over the Issue 139 cover. His tail tip is
 // hidden behind Zean there and is completed here.
 import { C, part } from './palette.js';
-import { cap, place } from './kit.js';
+import { place } from './kit.js';
 const K = C.black[0];
-/** His right hand shut, coming straight at us: four fingers side by side; the thumb starts behind the first finger (our right), comes round
- *  its edge and closes across the front of the fingers below. */
+/** His right hand shut, coming straight at us (x across, y down; little finger on our left). One block: the knuckle row on top, the four
+ *  fingers lying tight together down the front. The thumb is folded in under them: it leaves the hand behind the first finger on our
+ *  right, turns a corner at its joint, and lies along the underside of the first two fingers, which cover its upper edge. */
 const fist = (x, y, a, k) => { const f = pts => place(pts, x, y, a, k), W = ['#eef2f9', '#bcc7dc'], q = (p, d, more = {}) => ({ p: f(p), f: W[0], s: W[1], d, w: 0.85, ...more });
-  return [q([[-46, -8], [-42, -32], [-20, -46], [12, -49], [38, -43], [50, -22], [50, 10], [38, 28], [10, 34], [-20, 32], [-42, 20]], 0, { f: W[1], w: 1 }),
-    q(cap([[42, -26], [57, -10], [61, 8], [54, 25]], [22, 25, 26, 25]), 6),
-    ...[[-35, -28, 23.5, 12], [-12, -36, 25, 17], [12.5, -38.5, 26, 19], [37, -34, 25.5, 15]].map(([X, t, w, b]) => q(cap([[X, t + w / 2 - 5], [X + 0.4, -6], [X + 0.6, b]], w, w * 0.94), 5.5, { hi: [[f([[X - 6, t + 10], [X - 1, t + 3], [X + 4, t + 5], [X - 1, t + 11], [X - 5, t + 20]]), '#ffffff']] })),
-    q(cap([[56, 17], [45, 29], [24, 34], [0, 32]], [25, 25.5, 25, 21]), 6, { ink: [[4, 38]], hi: [[f([[2, 26], [12, 25], [26, 27], [14, 29]]), '#ffffff']], lines: [[f([[30, 25], [27, 33], [30, 42]]), 2.6]] }),
-    (g, t) => t.pen(f([[50.4, -12], [50, 2], [47, 12], [38, 18.5]]), t.lw * 0.85, undefined, [0, 0])]; };
+  const thumb = q([[42, -20, 1], [51, -23], [59, -18.5], [64.5, -9.5], [66, 0], [65, 7.5], [67.5, 15], [66.5, 22.5], [61, 29.5], [52, 33.5], [41, 34.8], [29, 36.8], [17, 39], [6, 38.6], [-2.5, 35], [-6.5, 29], [-5.5, 21], [0, 12, 1]], 3, { ink: [[0, 17]],
+    sh: [f([[-10, 10], [-8, 27], [2, 29], [14, 29.5], [26, 28.5], [40, 27], [51, 22], [55, 12], [54, -4], [52, -24], [30, -24]])], lines: [[f([[50, 12], [55.5, 14.5], [59.5, 19.5]]), 2.8, [0, 1]]] });
+  return [q([[-48, -12], [-48, -24], [-43, -31.5], [-34, -35], [-24, -38.5], [-12, -42], [2, -45], [16, -46.5], [30, -46], [42, -43], [48, -40], [50, -34], [48, -12]], 0),
+    thumb,
+    q([[24.4, 15.5], [21.6, 20], [14, 22.6], [5, 22.6], [-1, 21], [-3.6, 16.5], [-6, 19.5], [-10, 20.5], [-19, 20], [-24.5, 17.5], [-27.3, 11.5], [-30, 14], [-35, 14.5], [-42, 13.5], [-46.5, 9.5], [-48, 3], [-48.8, -5], [-49, -15], [-47.5, -22], [-44, -27], [-37.5, -28.5], [-31.5, -27.5], [-28.8, -25], [-27.5, -22],
+      [-26, -29.5], [-22.5, -34], [-15, -36], [-8.5, -35.5], [-4.8, -32.5], [-3.5, -28.5], [-1.5, -35], [2.5, -39.5], [10, -41], [17, -40.5], [21.5, -37], [23, -32], [24.5, -35.5], [28, -38.5], [36, -39.8], [44, -38.8], [49, -34], [50.8, -26], [51, -14], [50.7, -2], [50.2, 7], [47.6, 13.4], [42, 17], [35, 18.6], [28.6, 18.4]], 4,
+      { sh: [f([[-49, 2], [-45, 6.5], [-38, 9.5], [-31, 9.5], [-27.3, 7], [-24, 13], [-17, 15.5], [-8, 15.5], [-3.6, 12], [0, 17], [10, 18.4], [19, 16.4], [24.4, 11], [28, 14.2], [38, 14], [45, 10.6], [49, 4], [56, 4], [56, 32], [-50, 32]])],
+        hi: [[-39, -27, 0.75], [-16.5, -35, 0.9], [9, -40, 1], [36, -39, 1]].map(([X, t, z]) => [f([[X - 6 * z, t + 4 + 9 * z], [X - 2 * z, t + 3.6], [X + 4 * z, t + 4.4], [X - z, t + 4 + 6 * z], [X - 5 * z, t + 4 + 14 * z]]), '#ffffff']),
+        lines: [[f([[-27.5, -22], [-28, -4], [-27.3, 11.5]]), 3, [1, 0]], [f([[-3.5, -28.5], [-4, -5], [-3.6, 16.5]]), 3, [1, 0]], [f([[23, -32], [23, -8], [24.4, 15.5]]), 3, [1, 0]]] })]; };
 const steelRing = (x, y, a, b, r) => (g, t) => { t.dot(x, y, a, b, t.ink, r); t.dot(x, y, a - 2.4, b - 2.4, C.steel[1], r); g.save(); g.beginPath(); g.ellipse(x, y, a - 2.4, b - 2.4, r, 0, 7); g.clip(); t.dot(x - 3, y - 5, a - 2.4, b - 3, C.steel[0], r); g.restore(); };
 export default { ref: 'refs3/flash_pose.webp', view: [-72, -8, 492, 866], K: 1.9, line: 4, light: [-0.5, -0.86], parts: [
   // the rock under his raised foot
