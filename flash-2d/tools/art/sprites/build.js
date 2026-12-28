@@ -1,7 +1,7 @@
 // Rebuilds every sprite sheet + img/sprites/atlas.json.
 //   npx electron tools/canvas.mjs tools/art/sprites/build.js [contactDir] [only,groups]
 import { Bmp } from './lib.js';
-const GROUPS = ['flash', 'terrain', 'items', 'font', 'drones', 'wizard', 'fx', 'props'];
+const GROUPS = ['flash', 'terrain', 'items', 'font', 'drones', 'wizard', 'fx', 'props', 'mountain'];
 const OUT = 'img/sprites';
 export default async (ctx) => {
   const { save, log, fs, path, args } = ctx; const contactDir = args[0]; const only = args[1] ? args[1].split(',') : null;

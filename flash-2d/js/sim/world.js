@@ -3,12 +3,13 @@ import { Player } from './player.js';
 import { ENEMIES, GROUNDED } from './enemies.js';
 import { Bolt, OBJECTS, SOLIDS } from './objects.js';
 import { Visit, WizardBoss } from './wizard.js';
+import { Chase, IMPACT, SHOCK } from './chase.js';
 import { LevelBuilder } from './track.js';
 
 export const DIFFICULTY = {
-  easy: { bolts: 3, shot: 0.85, tell: 44, bossHp: 6, rest: 1.25 },
-  normal: { bolts: 2, shot: 1, tell: 34, bossHp: 8, rest: 1 },
-  hard: { bolts: 1, shot: 1.15, tell: 26, bossHp: 10, rest: 0.85 },
+  easy: { bolts: 3, chase: 0.8, shot: 0.85, tell: 44, bossHp: 6, rest: 1.25 },
+  normal: { bolts: 2, chase: 1, shot: 1, tell: 34, bossHp: 8, rest: 1 },
+  hard: { bolts: 1, chase: 1.07, shot: 1.15, tell: 26, bossHp: 10, rest: 0.85 },
 };
 export const VIEW_H = 224;
 const COL = 64;
@@ -39,10 +40,13 @@ export class World {
       else if (q.type !== 'prop') throw new Error('unknown thing in level: ' + q.type);
     }
     this.bridges = level.runs.filter(r => r.opts.bridge).map(r => ({ run: r, e: 0, on: false, v: 0, n: Math.ceil(r.len / 40), drop: [] }));
+    this.chases = level.chases.map(c => new Chase(c)); this.crashT = level.crash === null ? null : checkpoint && checkpoint.x > level.crash ? 9999 : null;
     let at = { x: this.start.x, y: this.start.y };
     if (checkpoint) for (const b of this.objs) if (b.type === 'beacon' && b.x <= checkpoint.x + 1) { b.light(true); if (b.id === checkpoint.id) at = { x: b.x, y: b.y }; }
     if (checkpoint) for (const v of this.visits) if (v.x < at.x) v.gone = true;
     this.player = new Player(at.x, at.y - 40, carry.bolts ?? this.d.bolts);
+    // Restarting from a checkpoint in the middle of a chase: it is already on its way, a good way back
+    if (checkpoint) for (const c of this.chases) { if (c.past(at)) c.done = true; else if (at.x > c.at) c.start(this, c.behind(at), 50); }
     this.cam = { x: 0, y: 0 }; this.camTo(true);
   }
   /** Has this part of a collapsing bridge gone already? */
@@ -57,6 +61,8 @@ export class World {
   }
   rand() { this.seed = (this.seed + 0x6D2B79F5) >>> 0; let t = this.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   emit(type, at, extra) { this.events.push({ type, x: at.x, y: at.y, src: at, ...extra }); }
+  /** The chase under way, if any. */
+  get chase() { return this.chases.find(c => c.on && !c.done) ?? null; }
   shake(n) { this.shakeAmt = Math.max(this.shakeAmt, n); }
   addScore(n, at) { this.score += n; if (n >= 100) this.emit('score', at, { n }); }
   reach(b) { this.checkpoint = { id: b.id, x: b.x }; this.emit('beacon', b); if (this.player.bolts < 1) this.player.bolts = 1; }
@@ -88,8 +94,9 @@ export class World {
     for (const e of this.enemies) if (!e.dead && this.active(e)) { e.update(this); this.contact(e, p); }
     for (const v of this.visits) if (!v.gone) v.update(this);
     if (this.boss && !this.boss.dead) { this.boss.update(this); this.contactBoss(this.boss, p); }
-    for (const o of this.objs) if (!o.gone && (o.on || this.active(o, 260))) { o.update(this); if (!p.dead) o.touch(this, p); }
-    this.shots(p);
+    for (const o of this.objs) if (!o.gone && (o.on || o.o.over || this.active(o, 260))) { o.update(this); if (!p.dead) o.touch(this, p); }
+    this.shots(p); for (const c of this.chases) c.step(this);
+    if (this.level.crash !== null) { if (this.crashT !== null) { const t = ++this.crashT; if (t === IMPACT) { this.shake(9); this.emit('impact', p); } else if (t === IMPACT + 14) this.emit('jet', p); else if (t === SHOCK) { this.shake(11); this.emit('shock', p); } else if (t > IMPACT && t < SHOCK) this.shake(1 + 4 * (t - IMPACT) / (SHOCK - IMPACT)); } else if (p.x > this.level.crash) { this.crashT = 0; this.emit('falling', p); } }
     if (this.objs.some(o => o.gone)) this.objs = this.objs.filter(o => !o.gone);
     if (this.arena && !this.boss && !p.dead && p.x > this.arena.x - 10 && p.ground) this.startBoss();
     this.shakeAmt = this.shakeAmt > 0.2 ? this.shakeAmt * 0.88 : 0;
@@ -161,12 +168,12 @@ export class World {
   bottomAt(x) { const b = this.level.bottom, k = Math.max(0, Math.min(b.length - 1.001, x / COL)), i = Math.floor(k); return b[i] + (b[i + 1] - b[i]) * (k - i); }
   camTo(snap) {
     const p = this.player, c = this.cam; if (p.dead) return;
-    const v = p.ground ? p.gs * p.tx : p.vx; const chased = p.run && this.bridges.some(b => b.on && b.run === p.run); this.ahead = (this.ahead ?? 0) + (Math.max(-78, Math.min(chased ? -24 : 78, v * 9)) - (this.ahead ?? 0)) * 0.05;
+    const v = p.ground ? p.gs * p.tx : p.vx; const chased = p.run && this.bridges.some(b => b.on && b.run === p.run), chase = this.chase, flee = chase?.dir === 'right', rise = chase?.dir === 'up', sink = chase?.dir === 'down'; this.ahead = (this.ahead ?? 0) + (Math.max(-78, Math.min(chased && !flee ? -24 : flee ? 74 : 78, v * 9)) - (this.ahead ?? 0)) * 0.05;
     const wantLook = p.lookup ? -64 : p.crouch && !p.charging ? 56 : 0; this.lookT = wantLook ? (this.lookT || 0) + 1 : 0; this.look += ((this.lookT > 45 ? wantLook : 0) - this.look) * 0.08;
-    let tx = p.x + this.ahead - this.viewW / 2, ty = p.y + (p.ball ? -6 : 0) - VIEW_H * 0.56 + this.look;
+    let tx = p.x + this.ahead - this.viewW / 2, ty = p.y + (p.ball ? -6 : 0) - VIEW_H * (rise ? 0.6 : sink ? 0.58 : 0.56) + this.look;
     if (this.lock) tx = this.lock.x;
     const maxY = this.bottomAt(tx + this.viewW / 2) - VIEW_H; tx = Math.max(0, Math.min(this.level.width - this.viewW, tx));
-    const fast = Math.max(0, Math.min(1, (p.speed - 7.5) / 6.5)), high = p.ground || p.ride ? 0 : Math.min(1, p.air / 40) * 0.6; c.zoom = (c.zoom ?? 1) + ((this.lock ? 1 : 1 - 0.2 * Math.max(fast, high)) - (c.zoom ?? 1)) * (snap ? 1 : 0.035);
+    const fast = Math.max(0, Math.min(1, (p.speed - 7.5) / 6.5)), high = p.ground || p.ride ? 0 : Math.min(1, p.air / 40) * 0.6; c.zoom = (c.zoom ?? 1) + ((this.lock ? 1 : 1 - Math.max(0.2 * Math.max(fast, high), rise || sink ? 0.15 : flee ? 0.18 : 0)) - (c.zoom ?? 1)) * (snap ? 1 : 0.035);
     if (snap) { c.x = tx; c.y = Math.min(maxY, ty); return; }
     const dx = tx - c.x, lim = this.lock ? 5 : 20; c.x += Math.max(-lim, Math.min(lim, this.lock ? dx * 0.08 : dx * 0.32));
     // Up and down: follow the ground closely, but let short hops happen without moving the picture

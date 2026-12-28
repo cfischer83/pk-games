@@ -13,6 +13,8 @@ export class Assets {
     Object.assign(this.tex, setPieceTextures());
     this.ready = true;
   }
+  /** Ground textures of one theme: { deck: 'm_deck', ... } -> pixels. */
+  async textures(names) { const o = {}; await Promise.all(Object.entries(names).map(async ([k, f]) => { if (typeof f !== 'string') { o[k] = f; return; } o[k] = this.pixels(await this.image(`img/sprites/terrain/${f}.png`)); })); return o; }
   image(src) { let p = this.cache.get(src); if (!p) this.cache.set(src, p = img(src)); return p; }
   pixels(i) {
     if (!i) return null; const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);

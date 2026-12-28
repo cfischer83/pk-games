@@ -29,7 +29,9 @@ function createWindow() {
   win.on('leave-full-screen', () => { win.changing = false; win.webContents.send('fullscreen', false); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://game/')) e.preventDefault(); });
-  win.loadURL(HOME);
+  // `npm start -- --level 2` goes straight to a level, for trying things out
+  const n = process.argv.indexOf('--level'), level = n < 0 ? 0 : Number(process.argv[n + 1]);
+  win.loadURL(level > 0 ? `${HOME}?scene=level&level=${level - 1}` : HOME);
 }
 
 ipcMain.handle('set-fullscreen', (e, on) => {

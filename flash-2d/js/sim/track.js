@@ -32,6 +32,8 @@ export class Run {
   land(dx, dy, p = 2) { this.turnTo = undefined; const { x, y } = this; return this.sample(Math.hypot(dx, dy) * 1.05, t => [x + dx * t, y + dy * (1 - (1 - t) ** p)]); }
   /** Keep going the way the track points. */
   minXY() { return { x0: Math.min(...this.px), x1: Math.max(...this.px), top: Math.min(...this.py) }; }
+  /** The way the next `ahead` or `arc` sets off, in degrees: 0 right, 90 down, -90 up. */
+  face(deg) { this.turnTo = deg * Math.PI / 180; return this; }
   heading() { const n = this.px.length - 1; return n ? Math.atan2(this.py[n] - this.py[n - 1], this.px[n] - this.px[n - 1]) : 0; }
   ahead(len) { const { x, y } = this, a = this.turnTo ?? this.heading(); return this.sample(len, t => [x + Math.cos(a) * len * t, y + Math.sin(a) * len * t]); }
   /** Turn along a circle. deg > 0 curves up (left of travel), deg < 0 curves over and down. */
@@ -53,8 +55,8 @@ export class Run {
   }
   /** Place something at the cursor. dx moves it along x, up lifts it off the surface. */
   put(type, dx = 0, up = 0, o = {}) { this.puts.push({ type, x: this.x + dx, up, y: this.y, o, i: this.px.length - 1, dx }); return this; }
-  /** Speed pad fixed to the track itself, so it works on walls and curves too. */
-  pad(power, dx = -30) { this.puts.push({ type: 'booster', x: this.x + dx, up: 0, y: this.y, o: { power, on: true }, i: this.px.length - 1, dx }); return this; }
+  /** Speed pad fixed to the track itself, so it works on walls and curves too. dir -1 sends him back towards the start of the track. */
+  pad(power, dx = -30, dir = 1) { this.puts.push({ type: 'booster', x: this.x + dx, up: 0, y: this.y, o: { power, on: true, dir }, i: this.px.length - 1, dx }); return this; }
   finish() {
     this.split(this.style, this.fill);
     const n = this.px.length, s = this.s = new Float64Array(n);
@@ -103,7 +105,7 @@ const CELL = 96, key = (cx, cy) => cx * 4096 + cy;
 
 /** Everything solid in a level, in a grid for quick lookups. */
 export class Terrain {
-  constructor(runs, blocks) {
+  constructor(runs, blocks, cliffs = []) {
     this.runs = runs; this.blocks = blocks; this.grid = new Map(); this.walls = [];
     for (const r of runs) {
       for (const q of r.sections) for (let i = q.i; i < q.j; i++)
@@ -112,11 +114,12 @@ export class Terrain {
         if (!n || q.loop || n.loop) return; if (q.fill === 'bottom' && typeof n.fill === 'number') this.wall(x, y + n.fill, x, y + 900); else if (n.fill === 'bottom' && typeof q.fill === 'number') this.wall(x, y + 900, x, y + q.fill); });
       if (r.solid) {               // cliff faces at both ends
         const q0 = r.sections[0], q1 = r.sections.at(-1), n = r.px.length - 1;
-        const d0 = q0.fill === 'bottom' ? 900 : q0.fill, d1 = q1.fill === 'bottom' ? 900 : q1.fill;
+        const deep = r.opts.cliff ?? 900, d0 = q0.fill === 'bottom' ? deep : q0.fill, d1 = q1.fill === 'bottom' ? deep : q1.fill;
         if (d0 && !r.opts.joinL) this.wall(r.px[0], r.py[0] + d0, r.px[0], r.py[0]);
         if (d1 && !r.opts.joinR) this.wall(r.px[n], r.py[n], r.px[n], r.py[n] + d1);
       }
     }
+    for (const c of cliffs) this.wall(c.x, c.y1, c.x, c.y0);        // sheer rock faces, met from the left
     for (const b of blocks) {
       this.wall(b.x, b.y + b.h, b.x, b.y); this.wall(b.x + b.w, b.y, b.x + b.w, b.y + b.h);
       this.seg(b.x + b.w, b.y + b.h, b.x, b.y + b.h, { ceil: true, full: true });
@@ -146,7 +149,7 @@ export class Terrain {
 
 /** Collects what a level file describes. */
 export class LevelBuilder {
-  constructor() { this.runs = []; this.blocks = []; this.things = []; this.interiors = []; this.triggers = []; this.marks = {}; this.zones = []; this.tubes = []; this.facades = []; this.giants = []; }
+  constructor() { this.runs = []; this.blocks = []; this.things = []; this.interiors = []; this.triggers = []; this.marks = {}; this.zones = []; this.tubes = []; this.facades = []; this.giants = []; this.chases = []; this.burns = []; this.cliffs = []; this.crash = null; }
   run(x, y, o) { const r = new Run(x, y, o); this.runs.push(r); return r; }
   /** Thin one-way track. */
   rail(x, y, o = {}) { return this.run(x, y, { style: 'rail', fill: 0, ...o }); }
@@ -154,6 +157,14 @@ export class LevelBuilder {
   slab(x, y, w, h = 48, o = {}) { const r = this.run(x, y, { style: 'deck', fill: h, solid: false, ...o }).flat(w); this.blocks.push({ x, y, w, h }); return r; }
   /** Transit tube: Flash is drawn in at the start and shot out of the end. Shape it like a run. */
   tube(x, y, speed = 13) { const r = new Run(x, y, { fill: 0, solid: false }); r.speed = speed; this.tubes.push(r); return r; }
+  /** A one-way ledge: jump up through it, stand on it. */
+  shelf(x, y, w, o = {}) { return this.run(x, y, { style: 'deck', fill: 30, solid: false, ...o }).flat(w); }
+  /** A cloud of smoke and fire that comes after Flash (see chase.js). */
+  chaseFrom(def) { this.chases.push({ speed: 1.2, end: 1e9, ...def }); return this; }
+  /** Sheer rock face at x, solid from the left, between y0 (top) and y1. */
+  cliff(x, y0, y1) { this.cliffs.push({ x, y0, y1 }); return this; }
+  /** Woods here have already burnt. */
+  burn(x0, x1) { this.burns.push({ x0, x1 }); return this; }
   /** A bridge that breaks up behind whoever crosses it. */
   bridge(x, y) { return this.run(x, y, { style: 'bridge', fill: 40, solid: false, bridge: true }); }
   put(type, x, y, o = {}) { this.things.push({ type, x, y, o }); return this; }
@@ -166,7 +177,7 @@ export class LevelBuilder {
   finish() {
     for (const r of this.runs) { r.finish(); for (const p of r.puts) { const y = p.o.on ? p.y : r.yAt(p.x) ?? p.y; this.things.push({ type: p.type, x: p.x, y: y - p.up, o: p.o, run: r, s: r.s[p.i] + p.dx }); } }
     for (const t of this.tubes) t.finish();
-    this.terrain = new Terrain(this.runs, this.blocks);
+    this.terrain = new Terrain(this.runs, this.blocks, this.cliffs);
     return this;
   }
 }

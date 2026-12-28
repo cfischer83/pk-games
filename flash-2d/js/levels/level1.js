@@ -187,4 +187,11 @@ function build(L) {
 export default {
   id: 'cosmic-ruins', number: 1, name: 'Ruins of Cosmic City', backdrop: 'cosmic-city-attacked', music: 'level1', bossMusic: 'boss', build,
   bossName: "Zeatoe's Wizard",
+  /** Short how-to lines: from x, to x, words for whatever controls are in use. */
+  hints: [[60, 470, P => `Press ${P('jump')}, then press it again in the air to go higher`],
+    [520, 1130, () => 'Pick up lightning bolts. Each one saves you from a hit'],
+    [1160, 1480, P => `Hold ${P('down')} while running to roll through drones`],
+    [1500, 1900, P => `Hold ${P('down')}, tap ${P('jump')} to charge, let go to spin dash`],
+    [1960, 2560, P => `${P('shoot')} fires your arm laser`],
+    [11780, 12250, P => `In the air, ${P('homing')} dashes at the nearest drone. Hold a direction to aim it`]],
 };

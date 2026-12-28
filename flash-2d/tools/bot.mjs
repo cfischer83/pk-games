@@ -1,17 +1,21 @@
 // Plays the level without graphics.
 //   node tools/bot.mjs fast            every fast stretch with simple play styles: nobody may die or be hurt
+//   node tools/bot.mjs chase           the same for running from the cloud
 //   node tools/bot.mjs solve [out]     searches for a way through the whole level, wizard included
 //   node tools/bot.mjs                 both
+// Add --level 1 or --level 2 for just that level; otherwise every level is played.
 import fs from 'node:fs';
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { LEVELS } from '../js/levels/index.js';
 import { World, buildLevel } from '../js/sim/world.js';
+import { runner } from './runner.mjs';
 
-const def = LEVELS[0], level = buildLevel(def), NONE = {};
-const mode = process.argv[2] ?? 'all', out = process.argv[3];
-const zones = level.zones;
-let failed = false;
+const NONE = {}, argv = process.argv.slice(2), li = argv.indexOf('--level'), ONLY = li < 0 ? null : +argv.splice(li, 2)[1] - 1;
+const mode = argv[0] ?? 'all', out = argv[1];
+let failed = false, def, level, zones, tag = '';
+function use(n) { def = LEVELS[n]; level = buildLevel(def); zones = level.zones; tag = `L${n + 1} `; }
+if (workerData?.job) use(workerData.level);
 
 /** Put Flash on the main road at x, already moving. */
 function placeAt(w, x, y0, gs = 0) {
@@ -35,9 +39,25 @@ function runFast() {
       while (w.player.x < z.x1 && t < 5400 && !w.player.dead) { const bx = w.player.bolts; w.step(fn(w, t)); t++; if (w.player.invuln > 148) { hurt++; where.push(Math.round(w.player.x)); } const v = w.player.speed; sum += v; if (v < 3) slow++; if (!w.player.ground) air++; }
       const ok = w.player.x >= z.x1 && !hurt && !w.player.dead; const must = name === 'hold right' || name === 'roll downhill' || name === 'late starter';
       if (!ok && must) failed = true;
-      console.log(`${ok ? 'ok  ' : must ? 'FAIL' : 'miss'} ${z.name} | ${name.padEnd(14)} ${(t / 60).toFixed(1)}s avg ${(sum / t).toFixed(1)} px/f, slow ${(slow / 60).toFixed(1)}s, air ${Math.round(air / t * 100)}%${hurt ? ' HURT at ' + where : ''}${w.player.dead ? ' DIED at ' + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}${!ok && t >= 5400 ? ' STUCK at ' + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}`);
+      console.log(`${ok ? 'ok  ' : must ? 'FAIL' : 'miss'} ${tag}${z.name} | ${name.padEnd(14)} ${(t / 60).toFixed(1)}s avg ${(sum / t).toFixed(1)} px/f, slow ${(slow / 60).toFixed(1)}s, air ${Math.round(air / t * 100)}%${hurt ? ' HURT at ' + where : ''}${w.player.dead ? ' DIED at ' + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}${!ok && t >= 5400 ? ' STUCK at ' + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}`);
     }
   }
+}
+
+/** Kept to one of two routes: through the cave, or over the top of it. */
+const wrongWay = (p, cave) => level.interiors.some(i => p.x > i.x + 20 && p.x < i.x + i.w - 20 && (cave ? p.y < i.y : p.y > i.y)) ? 4000 : 0;
+/** Running from the cloud: whoever runs flat out and jumps in time gets away, whoever stops is caught; jogging and strolling are a gamble. */
+function runChase() {
+  const styles = { 'runs and jumps': () => runner(), 'jumps early': () => runner({ react: 13 }), 'jumps late': () => runner({ react: 5 }), 'low road': () => { const f = runner(); return (w, t) => { const p = w.player; return p.run?.style === 'rail' && p.run.fill === 0 && t % 900 > 60 ? { left: false } : f(w); }; }, 'misses a few': () => runner({ miss: 0.15, seed: 4 }), 'only holds right': () => () => ({ right: true }),
+    'stops half way': () => { const f = runner(); return (w, t) => t < 1500 ? f(w) : { left: w.player.ground && w.player.gs > 0.6 }; }, 'jogs': () => { const f = runner(); return w => w.player.gs > 6.6 && w.player.ground ? { ...f(w), right: false } : f(w); }, 'strolls': () => { const f = runner(); return w => w.player.gs > 4.5 && w.player.ground ? { ...f(w), right: false } : f(w); } };
+  delete styles['low road'];
+  for (const z of zones.filter(q => q.kind === 'chase')) { const cp = level.things.filter(t => t.type === 'beacon' && t.x <= z.x0).sort((a, b) => b.x - a.x)[0];
+    for (const [name, make] of Object.entries(styles)) {
+      const w = new World(def, level, { checkpoint: { id: cp.o.id, x: cp.x } }), fn = make(); let t = 0, hurt = 0, where = [], near = 1e9, at = 0, sum = 0, gaps = 0; const each = [];
+      while (w.player.x < z.x1 && t < 9000 && !w.player.dead) { const b = w.player.bolts; w.step(fn(w, t)); w.events.length = 0; t++; const c = w.chase; if (c && c.dir === 'right') { if (t > 240 && c.gap < near) { near = c.gap; at = w.player.x; } gaps += Math.min(600, c.gap); sum++; const k = Math.floor((w.player.x - z.x0) / 2000); each[k] = Math.min(each[k] ?? 999, Math.round(c.gap)); } if (w.player.bolts < b) { hurt++; where.push(Math.round(w.player.x)); } }
+      const away = w.player.x >= z.x1, lose = /^stops/.test(name), must = /^(runs|jumps|stops)/.test(name), ok = lose ? !!w.player.dead : away && !hurt; if (!ok && must) failed = true;
+      console.log(`${ok ? 'ok  ' : must ? 'FAIL' : 'miss'} ${tag}${z.name} | ${name.padEnd(16)} ${(t / 60).toFixed(1)}s, cloud ${Math.round(gaps / sum)} px behind on average, ${Math.round(near)} at its closest (x ${Math.round(at)})${hurt ? ', HURT at ' + where : ''}${w.player.dead ? `, ${lose ? 'caught' : 'DIED'} at ` + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}${!away && !w.player.dead ? ' STUCK at ' + Math.round(w.player.x) + ',' + Math.round(w.player.y) : ''}${argv.includes('-v') ? '\n       closest in each 2000 px: ' + each.join(' ') : ''}`);
+    } }
 }
 
 // ---- search ---------------------------------------------------------------------------
@@ -48,7 +68,7 @@ export function clone(w) {
     if (v === null || typeof v !== 'object' || keep.has(v) || v.sections || v.runs || v.drift !== undefined) return v;
     if (map.has(v)) return map.get(v);
     if (Array.isArray(v)) { const a = new Array(v.length); map.set(v, a); for (let i = 0; i < v.length; i++) { const e = v[i]; a[i] = e && typeof e === 'object' && e.x !== undefined && Math.abs(e.x - px) > 1100 ? e : cp(e); } return a; }
-    const o = Object.create(Object.getPrototypeOf(v)); map.set(v, o); for (const k in v) o[k] = k === 'o' || k === 'events' ? v[k] : cp(v[k]); return o;
+    const o = Object.create(Object.getPrototypeOf(v)); map.set(v, o); for (const k in v) o[k] = k === 'o' || k === 'def' || k === 'events' ? v[k] : cp(v[k]); return o;
   };
   const o = Object.create(World.prototype); map.set(w, o); for (const k in w) o[k] = k === 'events' ? [] : cp(w[k]); return o;
 }
@@ -80,37 +100,40 @@ const unwind = s => { const a = []; for (let n = s; n && n.act; n = n.path) a.pu
 
 // Each careful section and the wizard, from the checkpoint a player would restart at.
 const thing = id => level.things.find(t => t.o?.id === id);
-const JOBS = {
+const JOBS = [() => ({
   start: { from: null, to: 'a0' }, 'careful A': { from: 'a1', to: 'b0' }, 'careful B, climb': { from: 'b1', to: 'c0', climb: true }, 'careful B, tunnel': { from: 'b1', goalX: thing('c0').x + 500, tunnel: true },
   'careful C': { from: 'c1', to: 'd0' }, 'careful D': { from: 'd1', to: 'e0' }, wizard: { from: 'e0', boss: true },
-};
+}), () => ({
+  start: { from: null, to: 'a0' }, 'careful A': { from: 'a1', to: 'b0' }, 'climb 1': { from: 'b2', to: 'b1', rise: true }, 'careful B, cave': { from: 'c0', to: 'c1', cave: true }, 'careful B, over the top': { from: 'c0', to: 'c1', high: true }, 'climb 2': { from: 'c1', to: 'd0', rise: true }, descent: { from: 'd0', to: 'dt', sink: true }, beach: { from: 'e0', won: true },
+})];
+/** On a ledge in the gorge: how far it is to the nearest end that is not against a wall. */
+function toHole(p) { const r = p.run, k = level.chases.find(c => c.dir === 'down'); if (!r || !k || r.next || r.style === 'rail') return 0; const a = r.minX - (k.at + 300) > 24 ? Math.abs(p.x - r.minX) : 1e9, b = k.end - 210 - r.maxX > 24 ? Math.abs(p.x - r.maxX) : 1e9, d = Math.min(a, b); return d > 1e8 ? 0 : d; }
 const BUDGET = 45e3;
 function runJob(name) {
-  const J = JOBS[name], t0 = Date.now(), cp = J.from && { id: J.from, x: thing(J.from).x }, start = new World(def, level, { checkpoint: cp });
+  const J = JOBS[LEVELS.indexOf(def)]()[name], t0 = Date.now(), cp = J.from && { id: J.from, x: thing(J.from).x }, start = new World(def, level, { checkpoint: cp });
   let r, w = start; const script = [];
   if (J.boss) for (let i = 0; i < 420 && w.boss?.state !== 'out'; i++) { const go = w.boss ? '.' : '.r'; w.step(go === '.r' ? R : NONE); script.push(go); }
   if (J.boss) r = solve(w, { goal: v => v.boss?.state === 'defeat', beam: 30, maxLayers: 700, key: v => `${v.boss?.hp},${Math.round(v.player.x / 24)},${Math.round(v.player.y / 30)},${v.player.bolts}`,
     score: v => -v.boss.hp * 400 - (v.boss.vulnerable ? Math.abs(v.boss.x - v.player.x) * 0.6 : Math.abs(v.lock.x + v.viewW / 2 - v.player.x) * 0.1) + v.player.bolts * 260 }, t0);
   else {
-    const goal = J.to ? v => v.checkpoint?.id === J.to : v => v.player.x > J.goalX, floorY = thing(J.from ?? 'a0').y;
+    const goal = J.won ? v => v.won : J.to ? v => v.checkpoint?.id === J.to : v => v.player.x > J.goalX, floorY = thing(J.from ?? 'a0').y;
     r = solve(w, { goal, beam: 30, maxLayers: 700, key: v => `${Math.round(v.player.x / 16)},${Math.round(v.player.y / 16)},${Math.round(v.player.speed / 2)},${v.player.ground}`,
-      score: v => { const p = v.player, foot = thing('c0').x - 540; return (J.climb ? Math.min(p.x, foot) + (p.x > foot ? (floorY - p.y) * 2.2 : 0) : p.x) + p.bolts * 70 + (p.ground ? 15 : 0) - (J.tunnel ? Math.max(0, floorY - 200 - p.y) : 0); } }, t0);
+      score: v => { const p = v.player, foot = thing('c0').x - 540; if (J.sink) { const k = v.chase; return (p.y - floorY) * 1.6 + (p.y > floorY + 150 ? 700 - toHole(p) * 0.35 : p.x - thing('d0').x) + (p.y > thing('dt').y - 200 ? p.x : 0) + p.bolts * 70 + (p.ground ? 40 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } if (J.rise) { const k = v.chases.find(c => c.dir === 'up' && c.on); return (floorY - p.y) * 1.6 + p.x * (p.run?.style === 'rail' ? 1 : 0.12) + p.bolts * 70 + (p.ground ? 60 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } return (J.climb ? Math.min(p.x, foot) + (p.x > foot ? (floorY - p.y) * 2.2 : 0) : p.x) + p.bolts * 70 + (p.ground ? 15 : 0) - (J.cave || J.high ? wrongWay(p, J.cave) : 0) - (J.tunnel ? Math.max(0, floorY - 200 - p.y) : 0) - (J.high && p.x > cp.x + 420 && p.x < cp.x + 1500 ? Math.max(0, p.y - floorY + 150) * 3 : 0); } }, t0);
   }
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
-  if (r.stuck) { const p = r.stuck.w.player; return { ok: false, text: `FAIL ${name}: got to ${Math.round(p.x)},${Math.round(p.y)}${J.boss ? ` boss hp ${r.stuck.w.boss?.hp}` : ''} (${secs}s search${Date.now() - t0 > BUDGET ? ', out of time' : ''})` }; }
+  if (r.stuck) { const p = r.stuck.w.player; return { ok: false, moves: unwind(r.stuck), text: `FAIL ${tag}${name}: got to ${Math.round(p.x)},${Math.round(p.y)}${J.boss ? ` boss hp ${r.stuck.w.boss?.hp}` : ''} (${secs}s search${Date.now() - t0 > BUDGET ? ', out of time' : ''})` }; }
   // Play the moves back from the checkpoint: the same input has to give the same result
   const moves = [...script, ...unwind(r.s)], q = new World(def, level, { checkpoint: cp }), pts = []; let k = 0, hits = 0;
   for (const m of moves) { const one = m[0] === '.'; for (let i = 0; i < (one ? 1 : N); i++) { const b = q.player.bolts; q.step(one ? (m === '.r' ? R : NONE) : MOVES[m](i)); if (q.player.bolts < b) hits++; q.events.length = 0; if (k++ % 6 === 0) pts.push([Math.round(q.player.x), Math.round(q.player.y)]); } }
-  return { ok: !q.player.dead, text: `ok   ${name}: done in ${(q.clock / 60).toFixed(1)}s of play, hits taken ${hits}, bolts left ${q.player.bolts} (${secs}s search)`, pts, moves };
+  return { ok: !q.player.dead, text: `ok   ${tag}${name}: done in ${(q.clock / 60).toFixed(1)}s of play, hits taken ${hits}, bolts left ${q.player.bolts} (${secs}s search)`, pts, moves };
 }
 async function solveAll() {
-  const names = Object.keys(JOBS).filter(n => !process.argv[4] || n.includes(process.argv[4])), res = {}; let next = 0;
+  const names = Object.keys(JOBS[LEVELS.indexOf(def)]()).filter(n => !argv[2] || n.includes(argv[2])), res = {}; let next = 0;
   const pool = Math.min(names.length, 7, Math.max(2, os.cpus().length - 2));
-  await Promise.all(Array.from({ length: pool }, async () => { while (next < names.length) { const n = names[next++]; res[n] = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { job: n } }).on('message', ok).on('error', no)); console.log(res[n].text); if (!res[n].ok) failed = true; } }));
-  if (out && out !== '-') { fs.writeFileSync(out, JSON.stringify(Object.values(res).filter(r => r.pts).map(r => ({ color: '#0f0', pts: r.pts })))); fs.writeFileSync(out.replace('.json', '.moves.json'), JSON.stringify(Object.fromEntries(Object.entries(res).map(([n, r]) => [n, r.moves])))); }
+  await Promise.all(Array.from({ length: pool }, async () => { while (next < names.length) { const n = names[next++]; res[n] = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { job: n, level: LEVELS.indexOf(def) } }).on('message', ok).on('error', no)); console.log(res[n].text); if (!res[n].ok) failed = true; } }));
+  if (out && out !== '-') { { const o = LEVELS.indexOf(def) ? out.replace('.json', `.${def.number}.json`) : out; fs.writeFileSync(o, JSON.stringify(Object.values(res).filter(r => r.pts).map(r => ({ color: '#0f0', pts: r.pts })))); fs.writeFileSync(o.replace('.json', '.moves.json'), JSON.stringify(Object.fromEntries(Object.entries(res).map(([n, r]) => [n, r.moves])))); } }
 }
 if (!isMainThread) { if (workerData?.job) parentPort.postMessage(runJob(workerData.job)); } else if (process.argv[1].endsWith('bot.mjs')) {
-  if (mode === 'fast' || mode === 'all') runFast();
-  if (mode === 'solve' || mode === 'all') await solveAll();
+  for (let n = 0; n < LEVELS.length; n++) { if (ONLY !== null && n !== ONLY) continue; use(n); if (mode === 'fast' || mode === 'all') runFast(); if (mode === 'chase' || mode === 'all') runChase(); if (mode === 'solve' || mode === 'all') await solveAll(); }
   process.exit(failed ? 1 : 0);
 }

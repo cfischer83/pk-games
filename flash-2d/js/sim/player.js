@@ -161,6 +161,7 @@ export class Player {
     // Push off along the surface normal, but always mostly upward on ordinary slopes
     const nx = q.nx, ny = q.ny, onPlat = this.plat;
     this.vx = q.tx * this.gs + nx * P.jump + (onPlat?.dx || 0); this.vy = q.ty * this.gs + ny * P.jump;
+    if (ny < -0.72 && Math.abs(this.gs) > P.top && nx * this.gs < 0) this.vx = q.tx * this.gs;                     // at a run, a jump off a rise costs no speed
     if (ny < -0.6) this.vy = Math.min(this.vy, -P.jump * 0.92);
     this.x += nx * 2; this.y += ny * 2;
     this.y += this.h - BALL; this.ground = false; this.run = null; this.plat = null; this.ball = true; this.jumping = true; this.canDouble = true; this.canDash = true; this.skid = 0;
@@ -281,7 +282,8 @@ export class Player {
       if ((this.attacking || (o.pane && Math.abs(this.vx) > 0.4)) && o.smash) { o.smash(w, this); continue; }
       const side = sign(this.x - o.x); this.x += side * pen; if (this.vx * side < 0) this.vx = 0;
     }
-    if (hit) { const along = this.vx * hit.tx + this.vy * hit.ty; this.attach(w, hit, hit.s + hu, hit.loop ? this.intoLoop(hit, along) : along); return true; }
+    if (hit) { let along = this.vx * hit.tx + this.vy * hit.ty; if (!hit.loop && hit.ny < -0.72 && Math.abs(this.vx) > P.top && along * this.vx > 0 && Math.abs(along) < Math.abs(this.vx)) along = this.vx;   // nor does coming down on one
+      this.attach(w, hit, hit.s + hu, hit.loop ? this.intoLoop(hit, along) : along); return true; }
     return false;
   }
   /** Jumping into the far side of a loop carries your speed up the wall instead of killing it. */
@@ -318,7 +320,9 @@ export class Player {
     if (this.invuln || this.dead || this.frozen) return false;
     if (this.bolts <= 0) { this.die(w); return true; }
     this.bolts--; this.invuln = 150; this.hurtT = 34; this.charging = false; this.leaveGround(); this.ball = false; this.dashT = 0; this.target = null;
-    this.vx = (this.x < fromX ? -1 : 1) * 2.4; this.vy = -4; this.jumping = false; w.emit('hurt', this); w.shake(4);
+    const run = w.chase?.dir === 'right' ? Math.max(0, this.vx) : 0;      // running from the cloud: a stumble, not a stop
+    if (run > 4) { this.vx = Math.max(6, run * 0.7); this.vy = -3.2; this.hurtT = 14; } else { this.vx = (this.x < fromX ? -1 : 1) * 2.4; this.vy = -4; }
+    this.jumping = false; w.emit('hurt', this); w.shake(4);
     return true;
   }
   die(w) { if (this.dead) return; this.dead = 1; this.ground = false; this.run = null; this.plat = null; this.ball = this.charging = false; this.vy = -6.5; this.vx = 0; this.angle = 0; w.emit('die', this); w.shake(6); }

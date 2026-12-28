@@ -150,6 +150,64 @@ def level1():
     return p, 16, b
 
 
+M = 'G4:1.5 A4:.5 B4:1 D5:1  E5!:2 D5:1 B4:1  C5:1.5 B4:.5 A4:1 G4:1  A4:3 D4:1  G4:1.5 A4:.5 B4:1 D5:1  G5!:2 E5:1 C5:1  D5:1.5 C5:.5 A4:1 F#4:1  G4!:4'
+M_CH = 'G Em C D G C D G'
+M2 = 'B4:1 D5:1 G5!:2  F5:1.5 E5:.5 C5:2  E5:1 F5:1 G5:1 E5:1  D5!:3 B4:1  C5:1.5 D5:.5 E5:1 G5:1  F#5!:2 A5:1 F#5:1  G5:1.5 F#5:.5 E5:1 B4:1  A4:2 D5:2'
+M2_CH = 'G F C G C D Em D'
+A_EM = 'Em C G D Em C Am B'        # what goes under theme A when it is played a tone higher
+
+
+def level2():
+    """The Burning Peak: open air and big horizons in G, the main theme in E minor when the mountain turns against him."""
+    p = Piece(132, 21, 46); b = 0
+    def groove(at, bars, lvl):
+        p.drum('taiko', at, bars, 'X..x..x.|X.x...xx', 45, 74 + lvl * 7)
+        if lvl > 1: p.drum('taiko', at, bars, '....x...|....x.x.', 52, 82); p.drum('kit', at, bars, '..x...x.', 38, 40 + lvl * 7)
+        if lvl > 2: p.drum('kit', at, bars, 'x.x.x.xx', 42, 42)
+    low = ((0, 1.5), (1.5, .9), (3, .9))
+    # intro: light through leaves
+    p.ost('harp', 0, 'G G C D', 55, UP8, 62, dur=.9); p.ost('pizz', 8, 'C D', 43, (0, None, 2, 1, 0, None, 3, 2), 72); p.pad('strings', 0, 'G:8 C D', 55, 46); p.mel('flute', 4, 'D5:1 G5:1 B5:2 E5:1 G5:1 C6:2 A5:4', 74); p.roll('kit', 14, 2, 38, 16, 86); b = 16
+    # M: horns over running strings
+    p.crash(b, 92); p.mel('horns', b, M, 94); p.ost('viola', b, M_CH, 50, UP8, 64); p.ost('cello', b, M_CH, 38, ROCK, 74); p.bass('bass', b, M_CH, 28, 80, pat=low); p.pad('strings', b, M_CH, 59, 46); p.mel('flute', b + 12, 'A5:.5 B5:.5 C6:.5 D6:.5 E6:1 D6:1', 66); groove(b, 8, 1); b += 32
+    # M2: trumpets and violins, wider
+    p.crash(b, 96); p.mel(['tpt', 'vlns'], b, M2, 90); p.mel('horns', b, 'G4:4 A4:4 G4:4 B4:4 G4:4 A4:4 B4:4 A4:4', 78); p.ost('violin', b, M2_CH, 62, WIDE, 60); p.ost('cello', b, M2_CH, 38, ROCK, 78); p.bass('tuba', b, M2_CH, 29, 74); p.bass('bass', b, M2_CH, 28, 84, pat=low); groove(b, 8, 2); b += 32
+    # under the leaves: pizzicato, clarinet, oboe
+    ch = 'Em C G D Em C Am B'; p.ost('pizz', b, ch, 43, (0, None, 2, 1, 0, None, 3, 2), 78); p.ost('pizz', b, ch, 60, (None, 1, None, 2, None, 1, 3, None), 62); p.mel('clar', b, 'E5:1.5 F#5:.5 G5:2 E5:1.5 D5:.5 C5:2 B4:1.5 D5:.5 G5:2 F#5:4', 78); p.mel('oboe', b + 16, 'G5:1.5 F#5:.5 E5:2 G5:1.5 A5:.5 G5:2 E5:1.5 D5:.5 C5:2 B4:2 D#5:2', 72); p.bass('bass', b, ch, 28, 62); p.pad('strings', b + 16, 'Em C Am B', 52, 44); p.drum('taiko', b, 8, 'X.....x.|....x...', 43, 58); b += 32
+    # the main theme in E minor, brass and running low strings
+    p.crash(b, 108); p.mel(['horns', 'tbn'], b, A, 94, tr=2); p.pad('trem', b, A_EM, 64, 54); p.ost('cello', b, A_EM, 38, GALLOP, 82); p.ost('viola', b, A_EM, 50, GALLOP, 66); p.bass('tuba', b, A_EM, 28, 78); p.bass('bass', b, A_EM, 28, 84, pat=low); groove(b, 8, 2); b += 32
+    # high air: strings alone with harp, then choir
+    ch = 'C D Bm Em C D G G'; p.mel(['strings', 'vlns'], b, 'E5:3 G5:1 F#5:3 A5:1 D5:2 F#5:2 G5:4 E5:2 G5:2 A5:3 F#5:1 G5:2 D5:2 B4:4', 78); p.pad('strings', b, ch, 52, 48); p.ost('harp', b, ch, 50, (0, 1, 2, 3, 4, 3, 2, 1), 60, dur=.9); p.bass('bass', b, ch, 28, 64); p.bass('cello', b, ch, 40, 60); p.drum('taiko', b, 8, 'X.......|....x...', 43, 54); b += 32
+    ch = 'C D Bm Em Am C D D'; p.mel(['strings', 'vlns'], b, 'E5:3 G5:1 F#5:3 A5:1 D5:2 F#5:2 G5:4 A5:2 E5:2 G5:3 E5:1 F#5:2 A5:2 D5:4', 84, double=(12,)); p.pad('choir', b, ch, 57, 58); p.mel('horns', b, 'G4:4 A4:4 F#4:4 G4:4 E4:4 G4:4 A4:4 F#4:4', 76); p.ost('viola', b, ch, 50, UP8, 60); p.bass('bass', b, ch, 28, 76); p.bass('tuba', b, ch, 28, 64); p.drum('taiko', b, 8, 'X..x..x.', 45, 72); p.roll('timp', b + 28, 4, 38, 30, 110); p.roll('kit', b + 29, 3, 38, 16, 106); b += 32
+    # everyone
+    for k, (m, c) in enumerate(((M, M_CH), (M2, M2_CH))):
+        p.crash(b, 114); p.mel(['tpt', 'horns'], b, m, 100); p.mel('choir', b, m, 68); p.pad('tbn', b, c, 48, 78); p.ost('violin', b, c, 62, WIDE, 64); p.ost('cello', b, c, 38, ROCK, 84); p.bass('tuba', b, c, 28, 82); p.bass('bass', b, c, 28, 88, pat=low); groove(b, 8, 3); b += 32
+    # back down to the opening
+    p.crash(b, 88); p.mel('horns', b, 'G4:4 E4:4 G4:4 F#4:4', 72); p.ost('harp', b, 'G Em C D', 50, UP8, 58, dur=.9); p.ost('cello', b, 'G Em C D', 38, ROCK, 68); p.pad('strings', b, 'G Em C D', 55, 50); p.drum('taiko', b, 4, 'X.......|X.....x.|X..x..x.|X.x.xxxx', 45, 76); p.roll('kit', b + 14, 2, 38, 18, 90); b += 16
+    return p, 16, b
+
+
+def chase():
+    """The cloud is behind him: starts at once and does not let go."""
+    p = Piece(164, 23, 38); b = 0; low = ((0, .9), (1.5, .9), (2.5, .9), (3.5, .45))
+    def groove(at, bars, lvl):
+        p.drum('taiko', at, bars, 'XxxXxxXx|XxxXxXxx', 43, 76 + lvl * 6); p.drum('kit', at, bars, '..X...X.', 38, 56 + lvl * 6)
+        if lvl > 1: p.drum('kit', at, bars, 'X...x...', 35, 88); p.drum('taiko', at, bars, '....X...|....X.xx', 52, 88)
+    def riffs(at, ch, trs, vel):
+        for i, c in enumerate(ch.split()): p.mel(['tbn_st', 'brass_st'], at + i * 4, riff_for(c), vel, tr=trs[i])
+    p.crash(0, 118); p.note('taiko', 0, 3, 36, 122); p.mel(['tbn', 'tuba'], 0, 'E3!:3 F3:1 E3:4', 104, tr=-12); p.ost('cello', 0, 'Em Em', 38, GALLOP, 90); p.ost('viola', 0, 'Em Em', 50, GALLOP, 74); p.roll('kit', 6, 2, 38, 26, 108); groove(0, 2, 1); b = 8
+    # low brass riff
+    ch = 'Em Em F Em Em Em Am B'; p.crash(b, 110); riffs(b, ch, [2, 2, 3, 2, 2, 2, -5, -3], 92); p.ost('cello', b, ch, 38, GALLOP, 88); p.ost('viola', b, ch, 50, GALLOP, 74); p.pad('trem', b, 'Em:8 F:4 Em:4 Em:8 Am:4 B:4', 64, 58); p.bass('bass', b, ch, 28, 90, pat=low); p.mel('horns', b + 16, 'B4!:3 G4:1 E5!:3 C5:1 C5:2 E5:2 D#5!:4', 92); groove(b, 8, 1); b += 32
+    # the main theme over it
+    p.crash(b, 114); p.mel(['horns', 'tpt'], b, A, 98, tr=2); p.pad('tbn', b, A_EM, 48, 76); p.ost('violin', b, A_EM, 62, UP8, 68); p.ost('cello', b, A_EM, 38, GALLOP, 88); p.bass('tuba', b, A_EM, 28, 84); p.bass('bass', b, A_EM, 28, 90, pat=low); groove(b, 8, 2); b += 32
+    # climbing by step, choir
+    ch = 'C C D D Em Em F# B'.replace('F#', 'F'); p.mel('choir', b, 'G4:4 G4:2 C5:2 A4:4 A4:2 D5:2 B4:4 B4:2 E5:2 C5:4 D#5:4', 84); p.mel('horns', b, 'E4:3 G4:1 C5!:4 F#4:3 A4:1 D5!:4 G4:3 B4:1 E5!:4 A4:2 C5:2 B4!:4', 90); p.ost('violin', b, ch, 62, WIDE, 68); p.ost('viola', b, ch, 50, GALLOP, 70); p.ost('cello', b, ch, 36, GALLOP, 88); p.bass('bass', b, ch, 28, 90, pat=low); p.bass('tuba', b, ch, 28, 80); groove(b, 8, 2); p.roll('timp', b + 28, 4, 47, 40, 118); b += 32
+    # theme again, a fourth up, everything
+    g8 = 'Am F C G Am F Dm E'; p.crash(b, 118); p.mel(['tpt', 'horns'], b, A, 102, tr=7); p.mel('choir', b, A, 74, tr=7); p.pad('tbn', b, g8, 48, 80); p.ost('violin', b, g8, 62, WIDE, 68); p.ost('viola', b, g8, 50, GALLOP, 72); p.ost('cello', b, g8, 36, GALLOP, 90); p.bass('tuba', b, g8, 28, 86); p.bass('bass', b, g8, 28, 92, pat=low); groove(b, 8, 2); b += 32
+    # a held breath, then round again
+    p.crash(b, 100); ch = 'Em C Am B'; p.mel('horns', b, 'B4!:4 G4:4 A4:4 B4!:4', 86); p.ost('cello', b, ch, 38, GALLOP, 80); p.ost('viola', b, ch, 50, UP8, 66); p.pad('trem', b, ch, 64, 60); p.bass('bass', b, ch, 28, 84, pat=low); p.drum('taiko', b, 4, 'X..x..x.|X..x..x.|X.xxX.xx|XxxxXxxx', 43, 84); p.roll('kit', b + 13, 3, 38, 24, 112); b += 16
+    return p, 8, b
+
+
 def menu():
     p = Piece(84, 5, 55); ch = 'Dm:8 Bb:8 F:8 C:8'
     p.pad('strings', 0, ch, 50, 46); p.pad('oohs', 0, ch, 62, 44); p.bass('bass', 0, 'Dm Dm Bb Bb F F C C', 26, 58); p.ost('harp', 0, 'Dm Dm Bb Bb F F C C', 50, (0, 1, 2, 3, 4, 3, 2, 1), 56, dur=1.4); p.drum('taiko', 0, 8, 'X.......|........|......x.|X.......', 41, 48); p.mel('oboe', 16, 'A4:3 F4:1 C5:4 Bb4:2 A4:2 G4:4', 62)
@@ -224,8 +282,8 @@ def gameover():
     return p, None, 20
 
 
-TRACKS = dict(level1=level1, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
-LOUD = dict(level1=-17, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
+TRACKS = dict(level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
+LOUD = dict(level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
 
 
 def join_loop(raw, start, body, fade=.4, early=.12):

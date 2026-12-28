@@ -17,7 +17,7 @@
   },
   "story_dark": {
    "file": "music/story_dark.mp3",
-   "loopStart": 33.0,
+   "loopStart": 33,
    "loopEnd": 86.333333
   },
   "story_hope": {
@@ -33,6 +33,16 @@
   },
   "gameover": {
    "file": "music/gameover.mp3"
+  },
+  "level2": {
+   "file": "music/level2.mp3",
+   "loopStart": 10.272727,
+   "loopEnd": 133.909099
+  },
+  "chase": {
+   "file": "music/chase.mp3",
+   "loopStart": 5.926829,
+   "loopEnd": 58.609754
   }
  },
  "sfx": {
@@ -227,6 +237,42 @@
   },
   "tube": {
    "file": "sfx/tube.wav"
+  },
+  "avalanche": {
+   "file": "sfx/avalanche.mp3"
+  },
+  "burn": {
+   "file": "sfx/burn.wav"
+  },
+  "falling": {
+   "file": "sfx/falling.mp3"
+  },
+  "impact": {
+   "file": "sfx/impact.mp3"
+  },
+  "rockfall": {
+   "file": "sfx/rockfall.wav"
+  },
+  "rockhit": {
+   "file": "sfx/rockhit.wav"
+  },
+  "leaves": {
+   "file": "sfx/leaves.wav"
+  },
+  "roar": {
+   "file": "sfx/roar.wav"
+  },
+  "jet": {
+   "file": "sfx/jet.mp3"
+  },
+  "shock": {
+   "file": "sfx/shock.mp3"
+  },
+  "sizzle": {
+   "file": "sfx/sizzle.wav"
+  },
+  "vent": {
+   "file": "sfx/vent.wav"
   }
  }
 }

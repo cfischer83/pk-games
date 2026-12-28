@@ -6,6 +6,8 @@ export class Fx {
   chunk(anim, frame, x, y, vx, vy) { this.list.push({ anim, frame, x, y, vx, vy, g: 0.22, t: 0, fps: 0, life: 70, rot: 0, spin: (Math.random() - 0.5) * 0.3 }); }
   /** Glass or brick flying out of a broken panel. */
   shatter(x, y, h, dir, cols) { for (let i = 0; i < 46; i++) { const b = { x: x + (Math.random() - 0.5) * 10, y: y + (Math.random() - 0.5) * h, vx: dir * (2 + Math.random() * 7), vy: (Math.random() - 0.65) * 5, g: 0.2, t: 0, life: 34 + Math.random() * 40, c: cols[i % cols.length], s: 1 + Math.floor(Math.random() * 3) }; this.bits.push(b); } }
+  /** A burst of leaves from a curtain of creepers. */
+  leaves(x, y, h, dir) { for (let i = 0; i < 22; i++) this.list.push({ anim: 'm.leaf', x: x + (Math.random() - 0.5) * 16, y: y + (Math.random() - 0.5) * h, vx: dir * (1 + Math.random() * 5.5), vy: (Math.random() - 0.7) * 3, g: 0.06, t: Math.floor(Math.random() * 20), fps: 12, life: 12 + Math.random() * 8, loop: true, rot: 0, spin: (Math.random() - 0.5) * 0.3 }); }
   number(n, x, y) { this.nums.push({ n, x, y, t: 0 }); }
   step() {
     for (const f of this.list) { f.t++; f.x += f.vx; f.y += f.vy; if (f.g) f.vy += f.g; if (f.spin) f.rot += f.spin; f.dead = f.fps ? f.t * f.fps / 60 >= f.life : f.t > f.life; } this.list = this.list.filter(f => !f.dead);
@@ -19,5 +21,5 @@ export class Fx {
     for (const n of this.nums) this.a.text(ctx, n.n, n.x - cam.x, n.y - cam.y, { align: 'center' });
   }
   /** Ash and embers on the wind, in screen space. */
-  drawAsh(ctx, cam, w, t) { for (const p of this.ash) { const x = (((p.x - cam.x * p.z * 0.8 - t * 26 * p.z) % (w + 20)) + w + 20) % (w + 20) - 10, y = (((p.y - cam.y * p.z * 0.8 + t * 9 * p.z + Math.sin(t * 1.3 + p.p) * 6) % 234) + 234) % 234 - 5; ctx.fillStyle = p.p > 7 ? '#ff9124' : p.z > 0.9 ? '#b6b6b6' : '#6d6d6d'; ctx.fillRect(Math.round(x), Math.round(y), p.z > 1.1 ? 2 : 1, 1); } }
+  drawAsh(ctx, cam, w, t, ash = 1) { for (const p of this.ash) { const x = (((p.x - cam.x * p.z * 0.8 - t * 26 * p.z) % (w + 20)) + w + 20) % (w + 20) - 10, y = (((p.y - cam.y * p.z * 0.8 + t * 9 * p.z + Math.sin(t * 1.3 + p.p) * 6) % 234) + 234) % 234 - 5; ctx.fillStyle = !ash ? (p.p > 6 ? '#ffffb6' : p.z > 0.9 ? '#dbffb6' : '#91b66d') : p.p > 7 ? '#ff9124' : p.z > 0.9 ? '#b6b6b6' : '#6d6d6d'; ctx.fillRect(Math.round(x), Math.round(y), p.z > 1.1 ? 2 : 1, 1); } }
 }
