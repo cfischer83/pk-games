@@ -282,8 +282,73 @@ def gameover():
     return p, None, 20
 
 
-TRACKS = dict(level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
-LOUD = dict(level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
+C1 = 'A4:3 B4:1 C5:2 E5:2  D5:3 C5:1 B4:4  C5:3 D5:1 E5:2 G5:2  F5:2 E5:2 E5:4'      # the cavern's own tune, A minor
+C1_CH = 'Am F Dm E Am C Dm E'
+C2 = 'E5:3 D5:1 C5:2 A4:2  Bb4:3 A4:1 G4:4  A4:2 C5:2 F5:3 E5:1  D5:2 B4:2 G#4:4'
+C2_CH = 'Am Am Bb Gm F F E E'
+
+
+def level3():
+    """Temporal Cavern: dark, slow and curious. Water, plucked strings and single woodwinds; the choir and low brass are the deep."""
+    p = Piece(100, 31, 62); b = 0; walk = ((0, 1.4), (1.5, .8), (2.5, 1.2))
+    def pulse(at, bars, lvl):
+        p.drum('taiko', at, bars, 'X.....x.|X..x....', 41, 58 + lvl * 7)
+        if lvl > 1: p.drum('taiko', at, bars, '....x...|....x.x.', 50, 62 + lvl * 4)
+    drip = (0, None, 4, None, 2, None, None, 5); step = (0, None, 2, 1, None, 0, 3, None)
+    # drops falling in the dark
+    p.pad('strings', 0, 'Am:8 F:4 E:4', 45, 42); p.ost('celesta', 0, 'Am Am F E', 69, drip, 52, dur=.9); p.bass('bass', 0, 'Am:8 F E', 26, 54, pat=((0, 3.8),)); p.mel('bells', 0, 'A4:8 F4:4 E4:4', 40); p.mel('flute', 6, 'E5:2 F5:1 D5:1 E5:6', 50); b = 16
+    # the tune: clarinet over plucked strings
+    p.mel('clar', b, C1, 78); p.ost('pizz', b, C1_CH, 45, step, 74); p.ost('celesta', b, C1_CH, 69, drip, 44, dur=.9); p.pad('strings', b, C1_CH, 57, 40); p.bass('bass', b, C1_CH, 26, 62, pat=walk); pulse(b, 8, 0); b += 32
+    # oboe answers, violas start to move
+    p.mel('oboe', b, C2, 74); p.mel('clar', b + 2, 'A4:4 -:2 C5:2 G4:4 -:4 F4:4 A4:4 E4:6', 58); p.ost('viola', b, C2_CH, 52, UP8, 50); p.ost('pizz', b, C2_CH, 45, step, 72); p.pad('oohs', b, C2_CH, 60, 40); p.bass('bass', b, C2_CH, 26, 66, pat=walk); pulse(b, 8, 1); b += 32
+    # deeper: low brass and choir over a drone
+    ch = 'Am Bb Am Bb Am F Dm E'; p.pad('trem', b, ch, 57, 46); p.mel(['tbn', 'cello'], b, 'A2:3 C3:1 Bb2:4 A2:3 E3:1 D3:2 Bb2:2 C3:3 B2:1 A2:2 C3:2 D3:3 F3:1 E3:4', 72); p.pad('choir', b, ch, 57, 50); p.bass('bass', b, ch, 26, 70, pat=((0, 3.8),)); p.ost('celesta', b, ch, 69, drip, 48, dur=.9); p.ost('cello', b + 16, 'Am F Dm E', 45, (0, None, None, 0, None, None, 0, None), 62); pulse(b, 8, 1); b += 32
+    # Flash's theme, far from home: solo cello, then horns
+    c = 'Am F C G Am F Dm E'; p.mel('cello', b, A, 80, tr=-5); p.ost('harp', b, c, 52, (0, 1, 2, 3, 4, 3, 2, 1), 54, dur=1.2); p.pad('strings', b, c, 57, 44); p.bass('bass', b, c, 26, 62); p.mel('flute', b + 12, 'D5:1 G5:3', 52); p.mel('flute', b + 28, 'G#5:1 B5:3', 52); p.drum('taiko', b, 8, 'X.......|......x.', 41, 58); b += 32
+    # blue crystals: harp, celesta and high strings
+    ch = 'F C G Am F C Dm E'; p.ost('harp', b, ch, 53, (0, 2, 3, 4, 5, 4, 3, 2), 62, dur=1.2); p.ost('celesta', b, ch, 72, (5, 4, 2, 4, 5, 4, 3, 2), 46, dur=.8); p.mel(['strings', 'vlns'], b, 'C5:3 A4:1 E5:4 D5:3 B4:1 C5:4 A4:2 C5:2 G5:4 F5:2 E5:1 D5:1 E5:4', 72); p.pad('oohs', b, ch, 65, 46); p.bass('cello', b, ch, 41, 56); p.bass('bass', b, ch, 28, 58); p.drum('taiko', b, 8, 'X.....x.|........', 43, 56); b += 32
+    # all of it together: horns take the cavern's tune
+    p.crash(b, 76); p.mel('horns', b, C1, 88); p.mel(['strings', 'vlns'], b, 'E5:4 F5:4 F5:4 E5:4 A5:4 G5:4 A5:4 G#5:4', 66); p.pad('tbn', b, C1_CH, 48, 58); p.ost('viola', b, C1_CH, 52, UP8, 62); p.ost('cello', b, C1_CH, 40, (0, 0, 3, 0, 2, 0, 3, 2), 68); p.pad('choir', b, C1_CH, 57, 54); p.bass('bass', b, C1_CH, 26, 78, pat=walk); p.bass('tuba', b, C1_CH, 26, 62); pulse(b, 8, 3); b += 32
+    p.mel(['horns', 'oboe'], b, C2, 82); p.ost('viola', b, C2_CH, 52, UP8, 58); p.ost('pizz', b, C2_CH, 45, step, 76); p.pad('trem', b, C2_CH, 60, 50); p.bass('bass', b, C2_CH, 26, 74, pat=walk); pulse(b, 8, 2); p.roll('timp', b + 28, 4, 40, 20, 78); b += 32
+    # and back to the drops
+    p.pad('strings', b, 'Am:8 F:4 E:4', 45, 42); p.ost('celesta', b, 'Am Am F E', 69, drip, 52, dur=.9); p.bass('bass', b, 'Am:8 F E', 26, 58, pat=((0, 3.8),)); p.mel('bells', b, 'A4:8 F4:4 E4:4', 40); p.mel('clar', b + 4, 'E4:3 F4:1 D4:4 E4:4', 60); b += 16
+    return p, 16, b
+
+
+K1 = 'E4!:3 F4:1 E4:2 B4:2  C5!:3 B4:1 A4:4  B4!:3 C5:1 B4:2 E5:2  D#5!:4 B4:4'
+K1_CH = 'Em Em Am Am Em C B B'
+
+
+def keeper():
+    """The one who guards the cavern: old, heavy and sad rather than evil. Choir and low brass over drums, in E."""
+    p = Piece(136, 33, 50); b = 0; low = ((0, 1.4), (1.5, .9), (3, .9)); STOMP = 'X..X..X.|X..X.xX.'
+    def beat(at, n, v): p.drum('taiko', at, n, STOMP, 41, 84 + v); p.drum('taiko', at, n, '....X...|....X.xx', 50, 70 + v)
+    p.crash(0, 104); p.note('taiko', 0, 3, 36, 120); p.pad('choir', 0, 'Em:4 F:4', 52, 80); p.mel(['tbn', 'tuba'], 0, 'E3!:4 F3!:4', 96, tr=-12); p.roll('timp', 4, 4, 40, 30, 114); b = 8
+    # choir carries the tune, stamping strings below
+    p.crash(b, 104); p.mel('choir', b, K1, 92); p.mel('tbn', b, K1, 82, tr=-12); p.ost('cello', b, K1_CH, 40, GALLOP, 84); p.ost('viola', b, K1_CH, 52, GALLOP, 66); p.bass('bass', b, K1_CH, 28, 88, pat=low); p.pad('trem', b, K1_CH, 64, 52); beat(b, 8, 0); b += 32
+    # horns reply, violins climb
+    c = 'C G Am Em F C B B'; p.mel(['horns', 'tpt'], b, 'G4!:3 A4:1 B4:2 D5:2 C5!:3 B4:1 G4:4 A4!:3 C5:1 E5:2 G5:2 F#5!:4 D#5:4', 94); p.ost('violin', b, c, 64, WIDE, 62); p.ost('cello', b, c, 40, ROCK, 84); p.pad('tbn', b, c, 48, 72); p.bass('tuba', b, c, 28, 80); p.bass('bass', b, c, 28, 88, pat=low); beat(b, 8, 4); b += 32
+    # he tires: oboe and cello alone, only a heartbeat under them
+    c = 'Em C Am B Em C F B'; p.pad('strings', b, c, 52, 50); p.mel('oboe', b, 'B4:3 C5:1 G4:4 A4:2 C5:2 B4:4 E5:3 D5:1 C5:4 A4:2 F4:2 D#4:4', 72); p.mel('cello', b, 'E3:8 A3:4 F#3:4 G3:4 E3:4 F3:4 B2:4', 66); p.ost('pizz', b, c, 52, (0, None, None, 2, None, None, 1, None), 66); p.drum('taiko', b, 8, 'X..X....', 38, 72); p.bass('bass', b, c, 28, 66, pat=((0, 3.8),)); p.roll('timp', b + 26, 6, 40, 24, 118); b += 32
+    # everything
+    p.crash(b, 116); p.mel(['choir', 'horns'], b, K1, 96); p.mel(['tpt'], b, K1, 90); p.mel('tbn', b, K1, 88, tr=-12); p.ost('violin', b, K1_CH, 64, UP8, 66); p.ost('cello', b, K1_CH, 40, GALLOP, 90); p.ost('viola', b, K1_CH, 52, GALLOP, 72); p.bass('tuba', b, K1_CH, 28, 86); p.bass('bass', b, K1_CH, 28, 92, pat=low); beat(b, 8, 10); b += 32
+    c = 'Em F Em F Am F B B'; p.crash(b, 108)
+    for i, t in enumerate((2, 3, 2, 3, 7, 3, -3, -3)): p.mel(['tbn_st', 'brass_st'], b + i * 4, riff_for(c.split()[i]), 90, tr=t - (12 if t > 5 else 0))
+    p.ost('cello', b, c, 40, GALLOP, 88); p.ost('viola', b, c, 52, GALLOP, 70); p.pad('choir', b, c, 59, 74); p.mel('horns', b + 16, 'E5!:3 C5:1 A4:4 B4!:4 D#5!:4', 92); p.bass('bass', b, c, 28, 90, pat=low); beat(b, 8, 6); p.roll('timp', b + 28, 4, 40, 40, 120); b += 32
+    return p, 8, b
+
+
+def reunion():
+    """The blue light, and three friends walking up to him. The warm theme, then the heroic one as they leave together."""
+    p = Piece(88, 35, 60); c = 'F C/E Dm Bb'; p.pad('strings', 0, 'Bb:4 C:4', 53, 40); p.pad('oohs', 0, 'Bb:4 C:4', 65, 40); p.ost('harp', 0, 'Bb C', 46, (0, 1, 2, 3, 4, 5, 4, 3), 56, dur=1.4); p.mel('celesta', 0, 'F5:1 D5:1 Bb5:2 E5:1 C5:1 G5:2', 46); p.bass('bass', 0, 'Bb C', 28, 50)
+    b = 8; p.mel('horns', b, 'A4:2 C5:2 G4:3 C4:1 F4:2 A4:2 D5:3 C5:1', 74); p.mel('flute', b + 8, 'F5:2 A5:2 F5:4', 56); p.pad('strings', b, c, 53, 54); p.ost('harp', b, c, 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.4); p.bass('cello', b, c, 41, 58); p.bass('bass', b, c, 28, 58)
+    b = 24; c = 'F C Bb C'; p.mel(['strings', 'vlns'], b, 'C5:2 A4:2 G4:2 C5:2 D5:2 F5:2 E5:3 G5:1', 80, double=(12,)); p.mel('horns', b, 'F4:4 E4:4 F4:4 G4:4', 74); p.pad('choir', b, c, 57, 54); p.ost('harp', b, c, 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.4); p.bass('bass', b, c, 28, 68); p.bass('tuba', b, c, 28, 54); p.roll('timp', b + 12, 4, 36, 16, 84)
+    b = 40; c = 'F Bb Gm C F:8'; p.crash(b, 84); p.mel(['horns', 'tpt'], b, 'F4:1.5 G4:.5 A4:1 C5:1 D5!:1.5 C5:.5 A4:2 Bb4:1.5 A4:.5 G4:1 Bb4:1 C5!:4 F5!:8', 86); p.mel(['strings', 'vlns'], b, 'A5:4 F5:4 G5:4 E5:4 A5:8', 74); p.pad('choir', b, c, 57, 62); p.pad('tbn', b, c, 48, 62); p.ost('harp', b, 'F Bb Gm C F F', 48, (0, 1, 2, 3, 4, 5, 4, 2), 58, dur=1.4); p.bass('bass', b, c, 28, 76); p.bass('tuba', b, c, 28, 64); p.drum('taiko', b, 4, 'X.....x.|X..x..x.', 41, 66)
+    return p, None, 66
+
+
+TRACKS = dict(level3=level3, keeper=keeper, reunion=reunion, level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
+LOUD = dict(level3=-18, keeper=-16, reunion=-17.5, level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
 
 
 def join_loop(raw, start, body, fade=.4, early=.12):

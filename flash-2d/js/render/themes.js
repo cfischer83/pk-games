@@ -1,6 +1,7 @@
 // How a level looks: its backdrop, ground, plants or wreckage, and what rushes past the lens at speed.
 import { Backdrop } from './background.js';
 import { MountainBackdrop } from './mountain.js';
+import { CavernBackdrop } from './cavern.js';
 
 const INK = '#0a0713';
 
@@ -51,4 +52,26 @@ const mountain = {
   /** Drawn over the ground and Flash: the jet as it passes overhead. */
   front(g, W, s) { this.back.front?.(g, W, this.view(s)); },
 };
-export const THEMES = { city, mountain };
+
+const CAVE = ['spring.idle', 'spring.fire', 'platform.move', 'platform.crumble', 'platform.debris', 'spikes.up', 'raft', 'pillar', 'crystal', 'crystal_bits', 'crystal_grow', 'stal', 'stal_big', 'stal_stub', 'stal_big_stub', 'stal_bits', 'stal_burst', 'steam.idle', 'steam.warn', 'steam.near', 'steam.fire', 'poison_top', 'poison_body', 'poison_bubble', 'poison_splash', 'ring', 'drip', 'drop'];
+const cavern = {
+  async load(assets, def) {
+    this.back = new CavernBackdrop(); this.def = def; this.mood = null;
+    const [, tex] = await Promise.all([this.back.load(assets), assets.textures({ deck: 'c_deck', fill: 'c_fill', deck2: 'c_deck2', fill2: 'c_fill2', roof: 'c_roof', roof2: 'c_roof2', wall: 'c_wall', wall2: 'c_wall2', side: 'c_side', under: 'c_under', rocky: true })]); return tex;
+  },
+  /** The light follows how far along the way Flash is, not where on the map. */
+  view(s) { const w = s.world, P = w.level.path, p = w.player, H = w.level.hall; this.prog = P.along(p.x, p.y, this.last === w ? this.prog : null); this.last = w; const m = Math.max(0, Math.min(1, this.prog / P.len / 0.9)); this.mood = this.mood === null ? m : this.mood + Math.max(-0.004, Math.min(0.004, m - this.mood)); return { ...s, mood: this.mood, glow: w.ending?.glow ?? 0, boss: !!H && s.camX + 200 > H.x0 && p.x > H.x0 }; },
+  sky(g, W, s) { this.seen = this.view(s); this.back.draw(g, W, this.seen); },
+  names: Object.fromEntries(CAVE.map(n => [n, 'c.' + n])),
+  props: {
+    gap: [70, 150, 70, 150], dry: true,
+    deck: ['c.stag_mid', 'c.rock_big', 'c.stag_big', 'c.shrooms', 'c.rock_small', 'c.stag_small', 'c.fossil', 'c.stag_mid', 'c.lamp', 'c.moss'],
+    deck2: ['c.crystal_small', 'c.stag_mid', 'c.crystal_big', 'c.rock_big', 'c.crystal_small', 'c.stag_big', 'c.shrooms', 'c.fossil'],
+    small: ['c.pebbles', 'c.moss', 'c.rock_small', 'c.pebbles', 'c.stag_small'], deck2small: ['c.pebbles', 'c.crystal_small', 'c.pebbles', 'c.rock_small'],
+    hang: [], roof: ['c.hang_small', 'c.hang_mid', 'c.hang_big', 'c.hang_mid', 'c.root', 'c.hang_crystal'], rooflow: ['c.hang_small', 'c.root', 'c.hang_small', 'c.hang_mid'],
+  },
+  smash: ['#b66d48', '#91486d', '#6d2424', '#dab691'],
+  motes: () => 0.35,
+  front(g, W) { if (this.seen) this.back.front?.(g, W, this.seen); },
+};
+export const THEMES = { city, mountain, cavern };

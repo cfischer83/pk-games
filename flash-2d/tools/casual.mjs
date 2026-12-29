@@ -7,9 +7,9 @@ import { LEVELS } from '../js/levels/index.js';
 import { World, buildLevel } from '../js/sim/world.js';
 
 const def = LEVELS[(workerData?.level ?? +(process.argv[4] ?? 1)) - 1], level = buildLevel(def), T = level.terrain;
-const beacons = level.things.filter(t => t.type === 'beacon').sort((a, b) => a.x - b.x);
+const beacons = level.things.filter(t => t.type === 'beacon'); if (!level.path) beacons.sort((a, b) => a.x - b.x);
 function player(seed) {
-  let r = seed * 7919 + 13; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296; let wait = 0, plan = null, delay = 0, idle = 0, bestX = 0;
+  const cave = { prog: null, best: 0, idle: 0 }; let r = seed * 7919 + 13; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296; let wait = 0, plan = null, delay = 0, idle = 0, bestX = 0;
   return w => {
     const p = w.player, x = p.x, y = p.y, foot = y + p.h, f = 1, out = { right: true }; if (x > bestX + 4) { bestX = x; idle = 0; } else idle++;
     if (plan) { const o = plan.f(plan.t++); if (plan.t >= plan.n) plan = null; return o; }
@@ -18,7 +18,7 @@ function player(seed) {
     const v = Math.max(2.5, Math.abs(p.gs || p.vx)), look = 26 + v * 9 * (0.7 + rnd() * 0.6);
     const foe = w.enemies.filter(e => !e.dead && e.x > x - 10 && e.x < x + 130 && Math.abs(e.y - y) < 90).sort((a, b) => a.x - b.x)[0];
     const boss = w.boss;
-    if (boss) return bossPlay(w, p, rnd, go);
+    if (boss) return level.path ? keeperPlay(w, p, rnd, go) : bossPlay(w, p, rnd, go); if (level.path) return cavePlay(w, p, rnd, go, cave);
     const vent = p.ground && w.objs.find(o => o.type === 'vent' && Math.abs(o.x - x) < 26 + Math.abs(p.gs) * 9 && Math.abs(o.x - x) > 18 && (o.x > x) === (p.gs >= 0) && Math.abs(o.y - foot) < 30); if (vent && (vent.on || vent.warn) && rnd() < 0.93 && w.chase?.dir !== 'up') return p.gs > 0.5 ? { left: true } : p.gs < -0.5 ? { right: true } : {};
     if (w.chase?.dir === 'down') { const o = sinkPlay(w, p, rnd, go, () => idle > 260 && !(idle = 0)); if (o) return o; }
     if (w.chase?.dir === 'up' || w.crashT > 0 && w.crashT < 400 && x > level.crash + 1000) { const o = climbPlay(w, p, rnd, go, () => idle > 260 && !(idle = 0)); if (o) return o; }
@@ -75,12 +75,75 @@ function sinkPlay(w, p, rnd, go, stuck) {
   const bad = w.objs.find(o => (o.type === 'flame' || o.type === 'spikes') && o.o.run === r && (o.x - p.x) * dir > 0 && Math.abs(o.x - p.x) < o.w / 2 + 26 + Math.abs(p.gs) * 5); if (bad && rnd() < 0.85) return go(24, t => ({ right: dir > 0, left: dir < 0, jump: t < 15 }));
   return { right: dir > 0, left: dir < 0 };
 }
+const sg = v => v < 0 ? -1 : 1, to = (d, o = {}) => ({ right: d > 0, left: d < 0, ...o });
+/** Finding the way through a cave: follows the path, waits for steam, hops pools and spikes, rides rafts, climbs from ledge to ledge. */
+function cavePlay(w, p, rnd, go, st) {
+  const P = level.path, foot = p.y + p.h; st.prog = P.along(p.x, p.y, st.prog, 420); if (st.prog > st.best + 5) { st.best = st.prog; st.idle = 0; } else st.idle++;
+  const sure = st.best - st.prog < 160 ? st.best : st.prog;      // round a bend once is round it
+  let i = P.s.findIndex(s => s > sure + 16); if (i < 0) i = P.pts.length - 1; const [nx, ny] = P.pts[i], rise = foot - 20 - ny, dir = Math.abs(nx - p.x) > 16 ? sg(nx - p.x) : sg((P.pts[i + 1]?.[0] ?? nx + 1) - p.x), v = Math.abs(p.gs);
+  const ends = level.ends ??= level.runs.flatMap(r => { const n = r.px.length - 1; return [{ a: r.px[0], b: r.px[0] + 70, y: r.py[0] }, { a: r.px[n] - 70, b: r.px[n], y: r.py[n] }]; });
+  const tops = [...ends, ...level.blocks.map(b => ({ a: b.x, b: b.x + b.w, y: b.y })), ...w.solids.filter(s => !s.gone && !s.off).map(s => ({ a: s.x - s.w / 2, b: s.x + s.w / 2, y: s.y, s }))].filter(t => t.a < p.x + 420 && t.b > p.x - 420).map(t => {      // only the part of a ledge that is neither spiked nor under a jet
+    for (const o of w.objs) { const [a, b] = o.type === 'spikes' && Math.abs(o.y - t.y) < 6 ? [o.x - o.w / 2 - 8, o.x + o.w / 2 + 8] : o.steam && (o.dir === 'left' || o.dir === 'right') && o.y > t.y - 60 && o.y < t.y ? (o.dir === 'left' ? [o.x - 104, o.x] : [o.x, o.x + 104]) : o.steam && o.dir === 'up' && Math.abs(o.y - t.y) < 6 ? [o.x - 20, o.x + 20] : [0, 0]; if (b > t.a && a < t.b) t = a - t.a > t.b - b ? { ...t, b: a } : { ...t, a: b }; } return t; });
+  const pools = w.objs.filter(o => o.type === 'poison'), poolAt = x => pools.find(o => Math.abs(o.x - x) < o.w / 2 && o.y > p.y && o.y < foot + 200);
+  const loose = w.objs.find(o => o.type === 'stal' && (o.state === 'shake' || o.state === 'fall') && Math.abs(o.x - p.x) < 26 && o.y < p.y);
+  if (st.idle > 420) { st.idle = 0; st.prog = null; st.best = 0; const d = rnd() < 0.5 ? 1 : -1; return go(46, t => to(d, { jump: t < 16 || (t > 24 && t < 38) })); }
+  const steer = (tx, slack = 6) => { const at = p.x + p.vx * 11; return Math.abs(tx - at) < slack ? {} : to(tx - at); };
+  if (!p.ground) {      // in the air: make for what was aimed at, else for safe ground near the path
+    if (p.hurtT > 0) return to(dir);
+    if (!st.aim && p.sprung && p.vy < -1) { const apex = foot - p.vy * p.vy / 0.46, [ax, ay] = P.at ? (q => Array.isArray(q) ? q : [q.x, q.y])(P.at(Math.min(P.len, st.prog + 190))) : [nx, ny]; let q = 1e9; for (const t of tops) if (t.y > apex + 12 && t.y < foot - 40) { const c = Math.hypot(Math.max(0, t.a - p.x, p.x - t.b), 0) * 0.6 + Math.hypot((t.a + t.b) / 2 - ax, t.y - 20 - ay); if (c < q) { q = c; st.aim = { ...t, tx: (t.a + t.b) / 2 }; } } }      // thrown up by a spring: pick where to come down
+    if (st.aim) { const t = st.aim.s ? { ...st.aim, a: st.aim.s.x - st.aim.s.w / 2, b: st.aim.s.x + st.aim.s.w / 2, y: st.aim.s.y } : st.aim, tx = Math.max(t.a + 14, Math.min(t.b - 14, st.aim.tx ?? p.x)); if (p.vy > 0.5 && p.canDouble && !p.sprung && foot > t.y - 34 && Math.abs(tx - p.x) > 20 && foot < t.y + 60) return go(12, () => to(tx - p.x, { jump: true })); return steer(tx); }
+    const pl = p.vy > 0 && poolAt(p.x + p.vx * 8); if (pl) { const tx = Math.abs(pl.x - pl.w / 2 - p.x) < Math.abs(pl.x + pl.w / 2 - p.x) ? pl.x - pl.w / 2 - 20 : pl.x + pl.w / 2 + 20; if (p.canDouble && p.vy > 2 && foot > pl.y - 50) return go(12, () => to(tx - p.x, { jump: true })); return steer(tx); }
+    const hot = w.objs.find(o => o.type === 'spikes' && o.y > p.y && o.y < p.y + 200 && Math.abs(o.x - p.x) < o.w / 2 + 16); if (hot && rnd() < 0.8) return to(hot.x < p.x ? 1 : -1); return rise < -60 ? steer(nx, 14) : to(dir);
+  }
+  st.aim = null;
+  const hop = (t, n = 0) => { const top = t.s ? { ...t } : t, tx = Math.max(t.a + 16, Math.min(t.b - 16, p.x + sg((t.a + t.b) / 2 - p.x) * 30)), high = foot - t.y, far = Math.max(0, Math.max(t.a - p.x, p.x - t.b)), dbl = high > 70 || far > 120, slip = Math.floor(rnd() * 8) + n; st.aim = { ...top, tx: tx + (rnd() - 0.5) * 16 }; const d = sg(tx - p.x); return go(slip + (dbl ? 44 : 22), k => k < slip ? {} : ({ ...(Math.abs(tx - p.x) > 8 ? to(d) : {}), jump: k < slip + (far > 60 || high > 50 ? 18 : 11) || (dbl && k > slip + 26) })); };
+  const pit = pools.find(o => Math.abs(o.x - p.x) < o.w / 2 && foot > o.y + 10 && foot < o.y + 60); if (pit) return go(24, t => to(pit.w < 200 ? dir : pit.x - p.x, { jump: t < 17 }));      // out of the poison
+  // ---- down from ledge to ledge: off whichever end is open and clear
+  const nerve = st.nerve ??= new Map(), brave = o => { const k = o.x + ',' + o.y + ',' + Math.floor((w.clock + o.ph) / o.period); if (!nerve.has(k)) nerve.set(k, rnd() < 0.1); return nerve.get(k); };      // once per burst: now and then he chances it
+  const jets = w.objs.filter(o => o.steam && (o.on || o.warn) && Math.abs(o.x - p.x) < 300 && Math.abs(o.y - p.y) < 300 && !brave(o)).map(o => o.dir === 'up' ? [o.x - 14, o.y - 96, o.x + 14, o.y] : o.dir === 'down' ? [o.x - 14, o.y, o.x + 14, o.y + 96] : o.dir === 'left' ? [o.x - 96, o.y - 12, o.x, o.y + 12] : [o.x, o.y - 12, o.x + 96, o.y + 12]).filter(a => a[3] > p.y - 20 && a[1] < foot);
+  const inside = jets.find(a => p.x > a[0] - 9 && p.x < a[2] + 9), ahead = d => jets.find(a => d > 0 ? a[0] > p.x && a[0] - p.x < 34 + v * 11 : a[2] < p.x && p.x - a[2] < 34 + v * 11);
+  const blk = rise < -60 && level.blocks.find(b => Math.abs(b.y - foot) < 5 && p.x > b.x - 8 && p.x < b.x + b.w + 8);
+  if (blk) { const cost = d => { const e = d < 0 ? blk.x : blk.x + blk.w; if (!level.cave.open(e + d * 16, blk.y - 10)) return 1e6; return Math.abs(e - p.x) + (w.objs.some(o => o.type === 'spikes' && Math.abs(o.y - blk.y) < 6 && (o.x - p.x) * d > 0) ? 500 : 0) + Math.abs(e - nx) * 0.3; }, d = cost(-1) < cost(1) ? -1 : 1; if (!inside && ahead(d)) return v > 0.5 ? to(-sg(p.gs)) : {}; if (v > 3.4) return {}; return to(d); }
+  if (inside && rnd() < 0.8) return to(p.x < (inside[0] + inside[2]) / 2 ? (inside[2] - inside[0] > 40 && !level.cave.open(inside[0] - 4, p.y) ? 1 : -1) : (inside[2] - inside[0] > 40 && !level.cave.open(inside[2] + 4, p.y) ? -1 : 1));
+  if (loose && rnd() < 0.5) return loose.state === 'fall' || rnd() < 0.5 ? to(dir) : to(-dir);
+  // ---- up from ledge to ledge
+  globalThis.__trace?.({ prog: Math.round(st.prog), best: Math.round(st.best), i, nx: Math.round(nx), rise: Math.round(rise), dir, idle: st.idle }); if (rise > 34 && !(P.at(st.prog + 4).steep === false && rise < 60 && !tops.length)) {
+    const sp = w.objs.find(o => o.type === 'spring' && Math.abs(o.y - foot) < 12 && Math.abs(o.x - p.x) < 300); if (sp) { const next = tops.filter(t => t.y < foot - 60 && t.y > foot - 260).sort((a, b) => b.y - a.y)[0]; st.aim = next && { ...next, tx: (next.a + next.b) / 2 }; return Math.abs(sp.x - p.x) < 7 ? {} : v > 2.4 && Math.abs(sp.x - p.x) < 50 ? to(-sg(p.gs)) : to(sp.x - p.x); }
+    let best = null, q = -1e9; for (const t of tops) { const up = foot - t.y; if (t.s && t.s === p.plat || up < 18 || up > 146) continue; const d = Math.max(0, t.a - p.x, p.x - t.b); if (d > 175) continue; const val = up * 0.5 - d * 0.5 - Math.hypot((t.a + t.b) / 2 - nx, t.y - 20 - ny) * 0.8; if (val > q) { q = val; best = { t, d }; } }
+    if (best) { const under = p.x > best.t.a - 12 && p.x < best.t.b + 12, solid = !best.t.s; if (under && solid) { const out = Math.abs(p.x - best.t.a) < Math.abs(best.t.b - p.x) ? -1 : 1; const edge = p.plat ? p.plat.x + out * p.plat.w / 2 : p.run ? (out < 0 ? p.run.minX : p.run.maxX) : 0; if (p.plat && (edge - p.x) * out < 22) return {}; return to(out); }
+      if (p.plat?.dy && !best.t.s && foot - best.t.y > 104) return Math.abs(p.x - p.plat.x) > 12 ? to(p.plat.x - p.x) : {};      // on a lift: ride it up first
+      const lift = best.t.s, bad = w.objs.find(o => o.steam && (o.on || o.warn) && Math.abs(o.y - best.t.y) < 70 && (o.dir === 'left' || o.dir === 'right' ? o.x > best.t.a - 110 && o.x < best.t.b + 110 : o.x > best.t.a - 16 && o.x < best.t.b + 16)); if (bad && rnd() < 0.9) return v > 0.6 ? to(-sg(p.gs)) : {}; if (lift && lift.dx && Math.abs(best.d) > 90) return {}; if (v > 3) return to(-sg(p.gs)); if (best.d > 58) { const e = p.plat ? p.plat.x + sg((best.t.a + best.t.b) / 2 - p.x) * (p.plat.w / 2 - 12) : null; if (e !== null && Math.abs(e - p.x) < 8) return hop(best.t); return p.run && Math.min(p.x - p.run.minX, p.run.maxX - p.x) < 20 ? hop(best.t) : to((best.t.a + best.t.b) / 2 - p.x); } return hop(best.t); }
+  }
+  // ---- riding
+  if (p.plat?.type === 'raft') { const f = p.plat; if (f.aim !== null && Math.abs(f.aim - f.x) < 22 || st.idle > 340) return go(34, t => to(dir, { jump: t < 15 })); const jetDown = w.objs.find(o => o.steam && (o.on || o.warn) && o.dir === 'down' && (o.x - p.x) * dir > -20 && Math.abs(o.x - p.x) < 60); if (jetDown && rnd() < 0.85) return (p.x - f.x) * -dir < 36 ? to(-dir) : {}; return Math.abs(p.x - f.x) > 20 ? to(f.x - p.x) : {}; }
+  // ---- hazards on the road
+  if (ahead(dir)) return v > 0.5 ? to(-sg(p.gs)) : {};
+  const drop = w.objs.find(o => o.type === 'stal' && o.state !== 'hang' && o.state !== 'done' && (o.x - p.x) * dir > 14 && Math.abs(o.x - p.x) < 40 + v * 8); if (drop && rnd() < 0.7) return v > 0.8 ? to(-dir) : {};
+  const look = 24 + v * 9 * (0.7 + rnd() * 0.6), spike = w.objs.find(o => o.type === 'spikes' && (o.x - p.x) * dir > 0 && (o.x - p.x) * dir - o.w / 2 < look && Math.abs(o.y - foot) < 30); if (spike) return go(34, t => to(dir, { jump: t < 18 }));
+  const wet = pools.find(o => Math.abs(o.y - 8 - foot) < 40 && (o.x - p.x) * dir > 0 && (o.x - p.x) * dir - o.w / 2 < look + 12 || p.plat && Math.abs(o.x - p.x) < o.w / 2 && o.y > foot && o.y < foot + 60);
+  if (wet) {
+    const end = wet.x + dir * wet.w / 2, left = (end - p.x) * dir; if (left < 170) { if (left < 26) return to(dir); return go(left > 100 ? 40 : 24, t => to(dir, { jump: t < 17 || (left > 130 && t > 25) })); }
+    const step = tops.filter(t => t.s && t.s !== p.plat && ((t.a + t.b) / 2 - p.x) * dir > 20 && Math.abs(t.y - foot) < 80).sort((a, b) => ((a.a + a.b) - (b.a + b.b)) * dir)[0], gap = step && Math.max(0, dir > 0 ? step.a - p.x : p.x - step.b);
+    if (step && gap < 150) { if (v > 4.5) return to(-dir); return hop(step); } if (wet.x && (wet.x - p.x) * dir - wet.w / 2 < 16 || p.plat) return v > 0.4 ? to(-sg(p.gs)) : {}; return to(dir);
+  }
+  if (rnd() < 0.002) return go(14, () => ({}));
+  return v > 4.6 && rnd() < 0.8 ? {} : to(dir);      // it is a cave: nobody runs flat out
+}
+/** The keeper: away from where shells land, into a corner when he dives, into the gap when rock comes down, at him when he tires. */
+function keeperPlay(w, p, rnd, go) {
+  const b = w.boss, L = w.lock.x, R = L + w.viewW, dx = b.x - p.x, goTo = x => Math.abs(x - p.x) > 9 ? to(x - p.x) : {}; if (b.state === 'intro' || b.ghost) return {};
+  if (b.vulnerable && b.t > 14) { if (!p.ground) return p.lockOn && rnd() < 0.2 ? go(6, t => ({ homing: t < 3 })) : to(dx); if (Math.abs(dx) < 90) return go(22, t => to(dx, { jump: t < 9 })); return to(dx); }
+  if (b.state === 'aim') { const m = b.marks[0]; if (m !== undefined && Math.abs(m - p.x) < 44) return rnd() < 0.75 ? to(m > p.x && p.x > L + 50 || m <= p.x && p.x > R - 50 ? -1 : 1) : {}; return Math.abs(p.x - (L + R) / 2) > 60 ? to((L + R) / 2 - p.x) : {}; }
+  if (b.state === 'swoop') return rnd() < 0.06 ? {} : goTo(p.x < (L + R) / 2 ? L + 22 : R - 22);
+  if (b.state === 'gust' && b.gap !== undefined) return goTo(b.gap);
+  return Math.abs(dx) < 70 && b.state !== 'sink' ? to(-dx) : {};
+}
 export { player };
 function run(i, tries, diff) {
   const from = beacons[i], to = beacons[i + 1]; let hits = 0, deaths = 0, stuck = 0, time = 0, at = {};
   for (let k = 0; k < tries; k++) {
     const w = new World(def, level, { checkpoint: { id: from.o.id, x: from.x }, difficulty: diff, seed: k + 1 }), bot = player(k + 1); let t = 0;
-    const limit = to ? 60 * 100 : 60 * 170; while (t < limit) { const b = w.player.bolts; w.step(bot(w)); w.events.length = 0; t++; if (w.player.bolts < b) { hits++; const c = Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; } if (w.player.dead) { deaths++; const c = 'D' + Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; break; } if (to ? w.checkpoint && w.checkpoint.x >= to.x - 1 : w.won) break; } if (t >= limit) { stuck++; const c = 'S' + Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; } time += t;
+    const limit = to ? 60 * 100 : 60 * 170; while (t < limit) { const b = w.player.bolts; w.step(bot(w)); w.events.length = 0; t++; if (w.player.bolts < b) { hits++; const c = Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; } if (w.player.dead) { deaths++; const c = 'D' + Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; break; } if (to ? w.checkpoint && (level.path ? w.checkpoint.id === to.o.id : w.checkpoint.x >= to.x - 1) : w.won) break; } if (t >= limit) { stuck++; const c = 'S' + Math.round(w.player.x / 100) * 100; at[c] = (at[c] || 0) + 1; } time += t;
   }
   return `${from.o.id} to ${to ? to.o.id : 'win'}: hits ${(hits / tries).toFixed(1)}, dies ${Math.round(100 * deaths / tries)}%, stuck ${Math.round(100 * stuck / tries)}%, ${(time / tries / 60).toFixed(0)}s | ${Object.entries(at).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([x, n]) => x + ':' + n).join(' ')}`;
 }

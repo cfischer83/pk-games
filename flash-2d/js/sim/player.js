@@ -35,7 +35,7 @@ export class Player {
     if (this.sprung > 0) this.sprung--;
     this.lockOn = null;
     // Flat out, he goes through small drones like a cannonball
-    if (this.over > 0) this.over--; if (this.speed > 10.4) { if (!this.over) w.emit('overdrive', this); this.over = 26; }
+    if (this.over > 0) this.over--; if (this.speed > 10.4 && !(w.winds && Math.abs(this.vx) < 9)) { if (!this.over) w.emit('overdrive', this); this.over = 26; }
     if (this.ride) { this.stepRide(w); this.setAnim(input); return; }
 
     if (this.ground) this.stepGround(w, input, press); else this.stepAir(w, input, press);
@@ -271,7 +271,7 @@ export class Player {
       }
     }
     for (const o of w.solids) {
-      if (o.gone || o.pane || this.vy < 0 || Math.abs(this.x - o.x) > o.w / 2 + HALF) continue;
+      if (o.gone || o.off || o.pane || this.vy < 0 || Math.abs(this.x - o.x) > o.w / 2 + HALF) continue;
       if (py + h <= o.y + 5 + Math.max(0, o.dy || 0) && this.y + h >= o.y && o.y < top) {
         if (this.ball && o.smash && this.vy > 1) { o.smash(w, this); this.vy = -4.2; return false; }
         return this.landPlat(w, o);

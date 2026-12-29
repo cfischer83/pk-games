@@ -2,6 +2,7 @@
 // and loops are all the same thing. A run goes left to right with its surface normal on the upper
 // side; inside a loop the normal points at the middle, and airborne collisions only count from
 // the side the normal faces.
+import { Cave, Way } from './cave.js';
 const STEP = 6;
 
 export class Run {
@@ -53,6 +54,8 @@ export class Run {
     // The ground carries on underneath the loop
     return this.split(...keep);
   }
+  /** Ground of a cave: how far down it goes at x before the rock proper. */
+  deepAt(x) { let lo = 0, hi = this.px.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.px[m] <= x) lo = m; else hi = m; } return this.deep[lo] + (this.deep[hi] - this.deep[lo]) * Math.max(0, Math.min(1, (x - this.px[lo]) / (this.px[hi] - this.px[lo] || 1))); }
   /** Place something at the cursor. dx moves it along x, up lifts it off the surface. */
   put(type, dx = 0, up = 0, o = {}) { this.puts.push({ type, x: this.x + dx, up, y: this.y, o, i: this.px.length - 1, dx }); return this; }
   /** Speed pad fixed to the track itself, so it works on walls and curves too. dir -1 sends him back towards the start of the track. */
@@ -105,8 +108,14 @@ const CELL = 96, key = (cx, cy) => cx * 4096 + cy;
 
 /** Everything solid in a level, in a grid for quick lookups. */
 export class Terrain {
-  constructor(runs, blocks, cliffs = []) {
+  constructor(runs, blocks, cliffs = [], cave = null) {
     this.runs = runs; this.blocks = blocks; this.grid = new Map(); this.walls = [];
+    // Runs that meet end to end become one road
+    for (const a of runs) for (const b of runs) {
+      if (a === b) continue;
+      const n = a.px.length - 1;
+      if (Math.hypot(a.px[n] - b.px[0], a.py[n] - b.py[0]) < 4 && a.tx[n] * b.tx[0] + a.ty[n] * b.ty[0] > 0.6) { a.next = b; b.prev = a; }
+    }
     for (const r of runs) {
       for (const q of r.sections) for (let i = q.i; i < q.j; i++)
         this.seg(r.px[i], r.py[i], r.px[i + 1], r.py[i + 1], { run: r, i, s: r.s[i], loop: q.loop, full: q.loop, roll: q.style === 'twist' ? Math.cos(r.rollAt((r.s[i] + r.s[i + 1]) / 2) ?? 0) : 1, lp: q.loop ? r.loops.find(l => l.i === q.i) : null });
@@ -114,6 +123,7 @@ export class Terrain {
         if (!n || q.loop || n.loop) return; if (q.fill === 'bottom' && typeof n.fill === 'number') this.wall(x, y + n.fill, x, y + 900); else if (n.fill === 'bottom' && typeof q.fill === 'number') this.wall(x, y + 900, x, y + q.fill); });
       if (r.solid) {               // cliff faces at both ends
         const q0 = r.sections[0], q1 = r.sections.at(-1), n = r.px.length - 1;
+        if (r.deep) { if (r.deep[0] > 6 && !r.prev) this.wall(r.px[0], r.py[0] + r.deep[0], r.px[0], r.py[0]); if (r.deep[n] > 6 && !r.next) this.wall(r.px[n], r.py[n], r.px[n], r.py[n] + r.deep[n]); continue; }
         const deep = r.opts.cliff ?? 900, d0 = q0.fill === 'bottom' ? deep : q0.fill, d1 = q1.fill === 'bottom' ? deep : q1.fill;
         if (d0 && !r.opts.joinL) this.wall(r.px[0], r.py[0] + d0, r.px[0], r.py[0]);
         if (d1 && !r.opts.joinR) this.wall(r.px[n], r.py[n], r.px[n], r.py[n] + d1);
@@ -124,11 +134,9 @@ export class Terrain {
       this.wall(b.x, b.y + b.h, b.x, b.y); this.wall(b.x + b.w, b.y, b.x + b.w, b.y + b.h);
       this.seg(b.x + b.w, b.y + b.h, b.x, b.y + b.h, { ceil: true, full: true });
     }
-    // Runs that meet end to end become one road
-    for (const a of runs) for (const b of runs) {
-      if (a === b) continue;
-      const n = a.px.length - 1;
-      if (Math.hypot(a.px[n] - b.px[0], a.py[n] - b.py[0]) < 4 && a.tx[n] * b.tx[0] + a.ty[n] * b.ty[0] > 0.6) { a.next = b; b.prev = a; }
+    if (cave) {
+      for (const w of cave.walls) { if (w.side > 0) this.wall(w.x, w.y0, w.x, w.y1); else this.wall(w.x, w.y1, w.x, w.y0); }
+      for (const c of cave.ceils) { this.seg(c.x1 - c.cr, c.y, c.x0 + c.cl, c.y, { ceil: true, full: true }); if (c.cl) this.seg(c.x0 + c.cl, c.y, c.x0, c.y + c.cl, { ceil: true, full: true }); if (c.cr) this.seg(c.x1, c.y + c.cr, c.x1 - c.cr, c.y, { ceil: true, full: true }); }
     }
   }
   wall(x0, y0, x1, y1) { this.walls.push({ x: x0, y0: Math.min(y0, y1), y1: Math.max(y0, y1), dir: y1 < y0 ? -1 : 1 }); this.seg(x0, y0, x1, y1, { wall: true, full: true }); }
@@ -149,7 +157,7 @@ export class Terrain {
 
 /** Collects what a level file describes. */
 export class LevelBuilder {
-  constructor() { this.runs = []; this.blocks = []; this.things = []; this.interiors = []; this.triggers = []; this.marks = {}; this.zones = []; this.tubes = []; this.facades = []; this.giants = []; this.chases = []; this.burns = []; this.cliffs = []; this.crash = null; }
+  constructor() { this.runs = []; this.blocks = []; this.things = []; this.interiors = []; this.triggers = []; this.marks = {}; this.zones = []; this.tubes = []; this.facades = []; this.giants = []; this.chases = []; this.burns = []; this.cliffs = []; this.crash = null; this.rooms = []; this.way = []; this.views = []; }
   run(x, y, o) { const r = new Run(x, y, o); this.runs.push(r); return r; }
   /** Thin one-way track. */
   rail(x, y, o = {}) { return this.run(x, y, { style: 'rail', fill: 0, ...o }); }
@@ -172,12 +180,41 @@ export class LevelBuilder {
   facade(x, y, w, h) { this.facades.push({ x, y, w, h }); return this; }
   /** A parked pyramid under a track that crosses it. */
   pyramid(x, top, bottom, cut = top) { this.giants.push({ x, top, bottom, cut }); return this; }
+  /** Open space in solid rock (cave levels). */
+  /** Where the picture shows more of what lies below: Flash stands `at` pixels from the top, everything drawn at `zoom`. */
+  below(x0, y0, x1, y1, at = 70, zoom = 0.85) { this.views.push({ x0, y0, x1, y1, at, zoom }); return this; }
+  room(x0, y0, x1, y1) { this.rooms.push({ x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1) }); return this; }
+  /** Rooms along a road: h high, the ceiling a little uneven. */
+  tunnel(r, h, { step = 170, vary = 40 } = {}) {
+    const x0 = Math.min(...r.px), x1 = Math.max(...r.px), n = Math.max(1, Math.round((x1 - x0) / step)); let k = 0;
+    for (let i = 0; i < n; i++) { const a = Math.round(x0 + (x1 - x0) * i / n), b = Math.round(x0 + (x1 - x0) * (i + 1) / n); let lo = 1e9, hi = -1e9; for (; k < r.px.length && r.px[k] <= b + 0.5; k++) { lo = Math.min(lo, r.py[k]); hi = Math.max(hi, r.py[k]); } k = Math.max(0, k - 2); const v = Math.abs(Math.sin(a * 12.9898 + r.py[0] * 3.1) * 43758.5) % 1; this.room(a, lo - h - Math.round(v * vary), b, hi); this.rooms.at(-1).road = r; }
+    return r;
+  }
+  /** The way through a level that winds: corner points, for the light, the automatic players and the order of checkpoints. */
+  via(...pts) { this.way.push(...pts); return this; }
   interior(x, y, w, h) { this.interiors.push({ x, y, w, h }); return this; }
   zone(name, x0, x1, kind) { this.zones.push({ name, x0, x1, kind }); return this; }
+  /** Loose rock and roof vents must hang low enough to be in the picture: the roof of a passage comes down to them. */
+  lowerRoofs() { for (const t of this.things) if (t.o.roof && (t.type === 'stal' || t.type === 'steam')) for (const q of this.rooms) if (q.road && t.x >= q.x0 - 8 && t.x <= q.x1 + 8 && t.y > q.y0 - 20 && t.y < q.y1 + 60) q.y0 = Math.max(q.y0, Math.round(Math.min(q.y1, q.road.yAt(t.x) ?? q.y1) - (t.type === 'steam' ? 138 : t.o.big ? 194 : 175))); }
   finish() {
-    for (const r of this.runs) { r.finish(); for (const p of r.puts) { const y = p.o.on ? p.y : r.yAt(p.x) ?? p.y; this.things.push({ type: p.type, x: p.x, y: y - p.up, o: p.o, run: r, s: r.s[p.i] + p.dx }); } }
+    for (const r of this.runs) r.finish();
+    this.lowerRoofs(); if (this.rooms.length) this.carve();
+    for (const r of this.runs) { for (const p of r.puts) { const y = p.o.on ? p.y : r.yAt(p.x) ?? p.y; this.things.push({ type: p.type, x: p.x, y: y - p.up, o: p.o, run: r, s: r.s[p.i] + p.dx }); } }
     for (const t of this.tubes) t.finish();
-    this.terrain = new Terrain(this.runs, this.blocks, this.cliffs);
+    this.terrain = new Terrain(this.runs, this.blocks, this.cliffs, this.cave);
+    // Things given only roughly: `floor` puts them on the ground below, `roof` on the ceiling above
+    for (const t of this.things) { if (t.o.floor) { const f = this.terrain.floorBelow(t.x, t.y, 1200); t.y = f.y; t.run ??= f.run; } if (t.o.roof) { const s = this.blocks.filter(b => t.x > b.x && t.x < b.x + b.w && b.y + b.h <= t.y).map(b => b.y + b.h); t.y = Math.max(this.cave.above(t.x, t.y), ...s); } }      // under a shelf: from the shelf
     return this;
+  }
+  /** Turn the rooms into walls and ceilings, and lay a floor wherever none was drawn. */
+  carve() {
+    const cave = this.cave = new Cave(this.rooms); this.path = this.way.length > 1 ? new Way(this.way) : null;
+    for (const r of this.runs) if (r.opts.fill === 'mass') r.deep = r.px.map((x, i) => Math.max(0, (cave.below(Math.max(r.minX + 1, Math.min(r.maxX - 1, x)), r.py[i]) ?? r.py[i]) - r.py[i]));
+    const own = this.runs.filter(r => r.deep);
+    for (const f of cave.floors) {
+      let free = [[f.x0, f.x1]];
+      for (const r of own) { const a = Math.max(f.x0, r.minX), b = Math.min(f.x1, r.maxX); if (b - a < 1) continue; const m = (a + b) / 2, y = r.yAt(m); if (y === null || Math.abs(y + r.deepAt(m) - f.y) > 3) continue; free = free.flatMap(([p, q]) => b <= p || a >= q ? [[p, q]] : [[p, a], [b, q]].filter(([u, v]) => v - u > 2)); }
+      for (const [a, b] of free) { const deep = this.strata?.some(z => a >= z.x0 && b <= z.x1 && f.y >= z.y0 && f.y <= z.y1), r = new Run(a, f.y, { fill: 'mass', auto: true, style: deep ? 'deck2' : 'deck' }); r.flat(b - a); r.finish(); r.deep = r.px.map(() => 0); this.runs.push(r); }
+    }
   }
 }

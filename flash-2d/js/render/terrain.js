@@ -1,5 +1,6 @@
 // Turns the level's curves into pixels, in 256 px chunks made just before they are needed.
 import { RGB } from './textures.js';
+import { caveChunk } from './cave.js';
 const S = 256, RAIL = 16;
 const mod = (a, n) => ((a % n) + n) % n;
 /** How far a rock edge is eaten away at p: jagged, in short facets. */
@@ -25,8 +26,9 @@ export class TerrainArt {
     const X = cx * S, Y = cy * S, L = this.level; let back = null, front = null; const get = f => f ? (front ||= new Uint32Array(S * S)) : (back ||= new Uint32Array(S * S));
     for (const r of L.runs) { if (r.maxX < X - 20 || r.minX > X + S + 20 || r.minY > Y + S) continue; for (const q of r.sections) if (q.style === 'rail' || q.style === 'pyr') this.rail(r, q, X, Y, get, this.tex[q.style === 'pyr' ? 'pyr' : 'rail']); else if (q.style === 'twist') this.ribbon(r, q, X, Y, get); }
     for (const t of L.tubes) if (t.maxX > X - 40 && t.minX < X + S + 40 && t.maxY > Y - 40 && t.minY < Y + S + 40) this.tube(t, X, Y, get);
-    for (const r of L.runs) { if (r.opts.bridge || r.maxX < X || r.minX > X + S || r.minY > Y + S) continue; this.fill(r, X, Y, get); }
+    for (const r of L.runs) { if (r.deep || r.opts.bridge || r.maxX < X || r.minX > X + S || r.minY > Y + S) continue; this.fill(r, X, Y, get); }
     for (const q of L.giants) this.giant(q, X, Y, get); for (const f of L.facades) this.facade(f, X, Y, get);
+    if (L.cave) caveChunk(L, X, Y, this.tex, get(false));
     const make = a => { if (!a) return null; const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(a.buffer), S, S), 0, 0); return c; };
     return back || front ? { back: make(back), front: make(front) } : null;
   }
@@ -98,7 +100,7 @@ export function scatterProps(level, assets, lists) {
   const burnt = x => lists.burnt && level.burns.some(b => x > b.x0 && x < b.x1);
   let last = '';
   for (const r of level.runs) for (const q of r.sections) {
-    if (!q.fill || q.loop || q.style === 'bridge' && lists.burnt) continue; const fast = q.style === 'deck2', x0 = r.px[q.i] + 26, x1 = r.px[q.j] - 26;
+    if (!q.fill || q.loop || q.style === 'bridge' && lists.burnt || lists.dry && level.things.some(t => t.type === 'poison' && r.minX > t.x - t.o.w / 2 - 4 && r.maxX < t.x + t.o.w / 2 + 4 && r.minY > t.y)) continue; const fast = q.style === 'deck2', x0 = r.px[q.i] + 26, x1 = r.px[q.j] - 26;
     for (let x = x0 + rnd() * 80; x < x1; x += (fast ? f0 : g0) + rnd() * (fast ? f1 : g1)) {
       const y = r.yAt(x), slope = Math.abs((r.yAt(Math.min(x1, x + 8)) ?? y) - (r.yAt(Math.max(x0, x - 8)) ?? y)) / 16; if (y === null || slope > 0.16) continue;
       if (busy.some(t => Math.abs(t.x - x) < 46 && Math.abs(t.y - y) < 90) || r.loops.some(l => Math.abs(l.x + l.drift / 2 - x) < l.r + 30)) continue;
@@ -111,9 +113,16 @@ export function scatterProps(level, assets, lists) {
     if (lists.small) for (let x = x0 - 14 + rnd() * 40; x < x1 + 10; x += 34 + rnd() * 90) { const y = r.yAt(x), n = pick(burnt(x) ? lists.burnt.small : lists[q.style + 'small'] ?? lists.small), s = Math.abs((r.yAt(x + 6) ?? y) - (r.yAt(x - 6) ?? y)) / 12; if (y !== null && n && s < 0.3) out.push({ name: n, x, y, flip: rnd() < 0.5, ph: rnd() * 9, front: rnd() < 0.3 }); }
   }
   for (const t of level.things) if (t.type === 'prop') out.push({ name: t.o.n, x: t.x, y: t.y - 2, ph: 0, flip: !!t.o.flip });
+  if (level.cave) caveProps(level, lists, rnd, pick, busy, out);
   for (const i of level.interiors) for (let x = i.x + 40 + rnd() * 60; x < i.x + i.w - 30; x += 90 + rnd() * 160) { const n = pick(lists.hang); if (n) out.push({ name: n, x, y: i.y + (i.h < 400 ? 62 : 0), hang: true, ph: rnd() * 9 }); }
   // creepers trailing from the vines
   if (lists.trail) for (const r of level.runs) for (const q of r.sections) if (q.style === 'rail' && !q.loop) for (let x = r.px[q.i] + 30 + rnd() * 60; x < r.px[q.j] - 20; x += 70 + rnd() * 190) { const y = r.yAt(x), s = Math.abs((r.yAt(x + 6) ?? y) - (r.yAt(x - 6) ?? y)) / 12; if (y !== null && s < 0.6) out.push({ name: pick(lists.trail), x, y: y + 9, hang: true, flip: rnd() < 0.5, ph: 0 }); }
   if (lists.root) for (const r of level.runs) if (r.sections[0].style === 'rail') for (const [x, y, k] of [[r.px[0], r.py[0], -1], [r.px.at(-1), r.py.at(-1), 1]]) if (!(k < 0 ? r.prev : r.next) && level.terrain.floorBelow(x + k * 12, y - 8, 40)) out.push({ name: lists.root, x: x + k * 6, y: y + 12, flip: k > 0, ph: 0 });
   return out.filter(p => p.name).sort((a, b) => a.x - b.x);
+}
+
+/** What hangs from the roof of a cave, and drops of poison falling from it. All of it is part of the rock: only loose stalactites fall. */
+function caveProps(level, lists, rnd, pick, busy, out) {
+  const loose = level.things.filter(t => ['stal', 'pillar', 'steam'].includes(t.type));
+  for (const c of level.cave.ceils) for (let x = c.x0 + c.cl + 14 + rnd() * 30; x < c.x1 - c.cr - 12; x += 26 + rnd() * 74) { if (loose.some(t => Math.abs(t.x - x) < (t.type === 'pillar' ? 58 : 34) && Math.abs(t.y - c.y) < 80)) continue; const high = (level.cave.below(x, c.y + 4) ?? c.y) - c.y, n = pick(high > 230 ? lists.roof : lists.rooflow); if (n) out.push({ name: n, x: Math.round(x), y: c.y - 4, hang: true, ph: rnd() * 9, flip: rnd() < 0.5 }); }
 }

@@ -43,6 +43,19 @@
    "file": "music/chase.mp3",
    "loopStart": 5.926829,
    "loopEnd": 58.609754
+  },
+  "level3": {
+   "file": "music/level3.mp3",
+   "loopStart": 12.6,
+   "loopEnd": 156.6
+  },
+  "keeper": {
+   "file": "music/keeper.mp3",
+   "loopStart": 6.529412,
+   "loopEnd": 77.117643
+  },
+  "reunion": {
+   "file": "music/reunion.mp3"
   }
  },
  "sfx": {
@@ -273,6 +286,63 @@
   },
   "vent": {
    "file": "sfx/vent.wav"
+  },
+  "splash": {
+   "file": "sfx/splash.wav"
+  },
+  "bubble": {
+   "file": "sfx/bubble.wav"
+  },
+  "drip": {
+   "file": "sfx/drip.mp3"
+  },
+  "hiss": {
+   "file": "sfx/hiss.wav"
+  },
+  "steam": {
+   "file": "sfx/steam.mp3"
+  },
+  "stalcrack": {
+   "file": "sfx/stalcrack.wav"
+  },
+  "stalfall": {
+   "file": "sfx/stalfall.wav"
+  },
+  "stalhit": {
+   "file": "sfx/stalhit.wav"
+  },
+  "pillar": {
+   "file": "sfx/pillar.mp3"
+  },
+  "crystal": {
+   "file": "sfx/crystal.mp3"
+  },
+  "flap": {
+   "file": "sfx/flap.wav"
+  },
+  "roar1": {
+   "file": "sfx/roar1.mp3"
+  },
+  "screech": {
+   "file": "sfx/screech.mp3"
+  },
+  "swoop": {
+   "file": "sfx/swoop.mp3"
+  },
+  "cannon": {
+   "file": "sfx/cannon.mp3"
+  },
+  "shell": {
+   "file": "sfx/shell.mp3"
+  },
+  "gale": {
+   "file": "sfx/gale.mp3"
+  },
+  "rumble": {
+   "file": "sfx/rumble.mp3"
+  },
+  "thud": {
+   "file": "sfx/thud.mp3"
   }
  }
 }

@@ -1,7 +1,7 @@
 // Things in the level that are not enemies. Each has update(w) and touches Flash through touch(w, p).
 const box = (p, x, y, hw, hh) => Math.abs(p.x - x) < hw + 8 && Math.abs(p.y - y) < hh + p.h - 2;
 
-class Thing { constructor(x, y, o = {}) { Object.assign(this, { x, y, o, t: 0, anim: '', animT: 0, gone: false }); } update() { this.t++; this.animT++; } touch() {} }
+export class Thing { constructor(x, y, o = {}) { Object.assign(this, { x, y, o, t: 0, anim: '', animT: 0, gone: false }); } update() { this.t++; this.animT++; } touch() {} }
 
 export class Bolt extends Thing {
   constructor(x, y, o) { super(x, y - (o.up ?? 0), o); this.anim = 'bolt.spin'; this.y0 = this.y; }
