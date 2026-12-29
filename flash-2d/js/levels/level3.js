@@ -136,7 +136,7 @@ function build(L) {
 }
 
 export default {
-  id: 'temporal-cavern', number: 3, name: 'Temporal Cavern', theme: 'cavern', music: 'level3', bossMusic: 'keeper', endMusic: 'reunion', par: 7, build, boss: 'demon',
+  id: 'temporal-cavern', number: 3, name: 'Temporal Cavern', theme: 'cavern', music: 'level3', bossMusic: 'keeper', endMusic: 'reunion', par: 7, build, boss: 'demon', after: 'portal',
   bossName: 'The Keeper', bossArt: 'img/story2/demon.webp', bossIcon: 'hud.demon',
   /** From x, to x, words, and from y, to y where passages lie one above the other. */
   hints: [[430, 640, () => 'The green pools are poison. Jump over them', -300, 60], [760, 1130, () => 'Brown stalactites are loose. Keep moving, or wait for them to drop', -300, 60], [1200, 1420, () => 'Steam spits before it blows. Wait for it to stop', -300, 60]],

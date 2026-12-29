@@ -347,8 +347,33 @@ def reunion():
     return p, None, 66
 
 
-TRACKS = dict(level3=level3, keeper=keeper, reunion=reunion, level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
-LOUD = dict(level3=-18, keeper=-16, reunion=-17.5, level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
+def portal_told():
+    """Three sentences on black, at 0.9, 5.3 and 9.6 seconds. One beat is one second. Almost nothing: a deep note, bells, breath."""
+    p = Piece(60, 41, 72); p.note('bass', 0, 9, 26, 62); p.note('bass', 9, 10.4, 26, 70); p.note('taiko', 0, 3, 36, 66)
+    p.pad('strings', .4, 'Dm:4.8 Ebmaj7:4.4 Dm:4.6 Bbmaj7:2.6 A:2.2', 45, 38, 2); p.pad('oohs', 5.2, 'Ebmaj7:4.4 Dm:4.6 Bbmaj7:2.6 A:2.2', 62, 36)
+    p.mel('bells', .9, 'D5:4.4 Bb4:4.3 A5:4', 52); p.mel('celesta', .9, 'A5:.5 F5:.5 E5:1 D5:2.4 G5:.5 F5:.5 Eb5:3.3 D6:.5 C6:.5 A5:1 F5:2 E5:1 D5:1 C#5:2', 46); p.ost('harp', 9.6, 'Dm:2 Dm:2 Bb:2 A:2', 50, (0, 2, 3, 4), 44, step=.5, dur=1.6)
+    p.mel('horns', 11.6, 'D3:2.2 F3:1.6 E3:2.6', 44); p.pad('trem', 13.6, 'Bb:2.4 A:2.6', 50, 46, 2); p.roll('timp', 14.2, 4.3, 33, 12, 112); p.roll('kit', 16, 2.5, 38, 10, 96); return p, None, 18.6
+
+
+def portal():
+    """The portal, the walk up to it, and through. A beat (0.54 s) is one footstep: portal at 0, walk at 10, the side view at 22, the four go through on 27, 30, 33 and 36, white at 41.5, the three words after it."""
+    p = Piece(60 / .54, 43, 62); step = 'X.x.X.x.'
+    # it stands there
+    p.crash(0, 112); p.note('taiko', 0, 3, 36, 124); p.note('kit', 0, 3, 35, 118); p.roll('timp', 0, 6, 38, 74, 20); p.note('tuba', 0, 9, 26, 92); p.note('bass', 0, 10, 26, 92); p.mel(['tbn', 'horns'], 0, 'D3!:6 Eb3:4', 86); p.pad('choir', 0, 'Dm:6 Eb:4', 57, 78, 4); p.pad('trem', 0, 'Dm:6 Eb:4', 62, 54); p.ost('harp', 0, 'Dm:4 Dm:2 Eb:4', 50, (0, 1, 2, 3, 4, 5, 4, 3), 62, step=.5, dur=1.4); p.ost('celesta', 0, 'Dm:4 Dm:2 Eb:4', 74, (5, 3, 4, 2, 5, 3, 4, 2), 44, step=.5, dur=.8); p.mel('bells', 0, 'D5:4 A4:2 Bb4:4', 50)
+    # they walk: his theme, one drum stroke to a step
+    b = 10; c = 'Dm Bb F'; p.mel('horns', b, 'D4:1.5 E4:.5 F4:1 A4:1 Bb4!:1.5 A4:.5 F4:2 C5!:1.5 Bb4:.5 A4:2', 90); p.mel('cello', b, 'D4:1.5 E4:.5 F4:1 A4:1 Bb4:1.5 A4:.5 F4:2 C5:1.5 Bb4:.5 A4:2', 76, tr=-12); p.pad('strings', b, c, 53, 58); p.ost('viola', b, c, 50, UP8, 60); p.bass('bass', b, c, 26, 78); p.bass('tuba', b, c, 26, 64); p.drum('taiko', b, 3, step, 41, 80); p.pad('oohs', b, c, 65, 44)
+    # up to it and through, a step higher each time
+    b = 22; p.crash(b, 88); p.mel(['horns', 'tpt'], b, 'E4:2 F4:1 G4:2', 88); c = 'C:5 Bb:3 C:3 Dm:3 F:3 A:2.5'; p.pad('strings', b, c, 57, 68, 4); p.pad('tbn', b, c, 48, 70); p.pad('choir', b + 5, 'Bb:3 C:3 Dm:3 F:3 A:2.5', 62, 74); p.drum('taiko', b, 1, step, 41, 86); p.note('bass', b, 5, 24, 82)
+    for i, (n, lo, ch) in enumerate((('Bb4', 34, 'Bb'), ('C5', 24, 'C'), ('D5', 26, 'Dm'), ('F5', 29, 'F'))):
+        k = 27 + i * 3; p.crash(k, 84 + i * 8); p.note('taiko', k, 2, 36, 104 + i * 5); p.note('taiko', k + 1.5, 1, 41, 78); p.note('taiko', k + 2, 1, 41, 84); p.note('taiko', k + 2.5, 1, 43, 88); p.mel(['horns', 'tpt'], k, f'{n}!:3', 90 + i * 4); p.mel(['strings', 'vlns'], k, f'{n}:3', 78 + i * 4, tr=12); p.note('bass', k, 3, lo, 86); p.note('tuba', k, 3, lo, 80); p.ost('harp', k, f'{ch}:3', 50, (0, 1, 2, 3, 4, 5), 66, step=.25, dur=1)
+    p.mel(['horns', 'tpt'], 39, 'E5!:1.25 A5!:1.25', 104); p.mel(['strings', 'vlns'], 39, 'C#5:1.25 E5:1.25', 92, tr=12); p.note('bass', 39, 2.5, 33, 92); p.note('tuba', 39, 2.5, 33, 88); p.roll('timp', 37.5, 4, 45, 40, 124); p.roll('kit', 38, 3.5, 38, 20, 120)
+    # white. Three words
+    b = 41.5; p.crash(b, 118); p.note('taiko', b, 3, 36, 112); p.pad('oohs', b, 'D:10', 69, 46, 3); p.pad('strings', b, 'D:10', 69, 40, 3); p.mel('bells', b + 1.5, 'D5:1.5 A5:1.5 F#5:5', 70); p.mel('celesta', b + 1.5, 'D6:1.5 A6:1.5 F#6:5', 60); p.mel('harp', b + 1.5, 'D4:1.5 A4:1.5 D5:5', 66); p.note('bass', b + 4.5, 5, 26, 52)
+    return p, None, 52
+
+
+TRACKS = dict(portal_told=portal_told, portal=portal, level3=level3, keeper=keeper, reunion=reunion, level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
+LOUD = dict(portal_told=-23, portal=-17, level3=-18, keeper=-16, reunion=-17.5, level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
 
 
 def join_loop(raw, start, body, fade=.4, early=.12):

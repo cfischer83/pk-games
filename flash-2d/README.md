@@ -5,6 +5,7 @@ A fast 2D side-scroller. Runs as an Electron app and, from any web server, in a 
     npm install
     npm start            # play
     npm start -- --level 3    # straight to a level, for trying things out
+    npm start -- --scene portal    # straight to a cut scene (story, portal)
     npm run package      # macOS: dist/Flash The Raccoon.app
     npm test             # an automated player checks that every section can be finished
 
@@ -34,9 +35,11 @@ Keys and buttons can be changed under Options. The arrow keys, Enter, Esc and Ba
 - `js/sim/ending.js` the closing scene of level 3, where Zean, Foxina and Keenara join Flash.
 - `js/render/`, `js/scenes/` drawing, menus, options and the opening story.
 - `js/scenes/story.js` the story: shots, camera moves, text and timing. `js/render/film.js` draws it, including the fire, smoke and planets, which are live rather than painted. `decode.js` loads its pictures in the background so shot changes stay smooth.
+- `js/scenes/portal.js` the scene after level 3 (the portal, and "50 years earlier"), on the same machinery as the story. When level 3 is won it plays and then leads to the next level in `js/levels/index.js`, or to the title while there is none.
 - `img/`, `audio/` finished art and sound. Both are made by scripts in `tools/`:
   - `npm run art` rebuilds the sprites (`tools/art/sprites/`), lettering, planets and icon.
   - `tools/art/comic/` the comic-book art. `heroes/` holds one file per character: outlines placed by eye over the original drawing, plus flat colours. `flat.js` paints them (one colour and one light tone per part, clean ink outlines, no hatching) and `hero.js` saves the picture: `npx electron tools/canvas.mjs tools/art/comic/hero.js zean img/story2/zean_hero.webp`. Add `-` and a folder with the scans to also save a check picture against the drawing. `env/` paints the city, skies, prison and The Tower, `planets.js` the planets, `logo.js` the logo and name lettering.
+    `walk/` draws the four heroes walking for the portal scene: `rig.js` is the walk they share, one file per hero hangs the approved head and a body on it, `sheet.js` saves the pictures.
   - `tools/art/mountain/` paints the backdrop of level 2 into `img/burning-peak/`; its plants, rocks and ground come from `tools/art/sprites/mountain.js`.
   - `tools/art/cavern/` paints the backdrop of level 3 into `img/temporal-cavern/`; its rock and hazards come from `tools/art/sprites/cavern.js`, the keeper from `demon.js` and the three friends from `team.js`.
   - `python3 tools/audio/compose.py <orchestra> [track ...]` the score (build `tools/audio/orchestra.swift` first; needs a Mac with GarageBand)

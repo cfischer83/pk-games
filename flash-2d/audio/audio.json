@@ -56,6 +56,12 @@
   },
   "reunion": {
    "file": "music/reunion.mp3"
+  },
+  "portal_told": {
+   "file": "music/portal_told.mp3"
+  },
+  "portal": {
+   "file": "music/portal.mp3"
   }
  },
  "sfx": {
@@ -343,6 +349,18 @@
   },
   "thud": {
    "file": "sfx/thud.mp3"
+  },
+  "portal_open": {
+   "file": "sfx/portal_open.mp3"
+  },
+  "portal_pass": {
+   "file": "sfx/portal_pass.mp3"
+  },
+  "portal_white": {
+   "file": "sfx/portal_white.mp3"
+  },
+  "portal_word": {
+   "file": "sfx/portal_word.mp3"
   }
  }
 }

@@ -13,8 +13,13 @@ export function outline(pts, n = 10) { const N = pts.length, c = pts.findIndex(p
 export const trace = (g, P, close = true) => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); };
 
 export function paint(fig, K, canvas) {
-  const [x0, y0, x1, y1] = fig.view, SS = 2, c = canvas(Math.round((x1 - x0) * K * SS), Math.round((y1 - y0) * K * SS)), g = c.getContext('2d'), INK = fig.ink ?? '#15121d', lw = fig.line ?? 3, L = (l => { const m = Math.hypot(...l); return l.map(v => v / m); })(fig.light ?? [-0.55, -0.83]);
-  g.scale(K * SS, K * SS); g.translate(-x0, -y0); g.lineJoin = g.lineCap = 'round';
+  const [x0, y0, x1, y1] = fig.view, SS = 2, c = canvas(Math.round((x1 - x0) * K * SS), Math.round((y1 - y0) * K * SS)), g = c.getContext('2d');
+  g.scale(K * SS, K * SS); g.translate(-x0, -y0); draw(g, fig, K);
+  const o = canvas(Math.round((x1 - x0) * K), Math.round((y1 - y0) * K)), h = o.getContext('2d'); h.imageSmoothingEnabled = true; h.imageSmoothingQuality = 'high'; h.drawImage(c, 0, 0, o.width, o.height); return o;
+}
+/** Paints a figure's parts on a context that is already in the figure's own coordinates. */
+export function draw(g, fig, K = 1) {
+  const [x0, y0, x1, y1] = fig.view, INK = fig.ink ?? '#15121d', lw = fig.line ?? 3, L = (l => { const m = Math.hypot(...l); return l.map(v => v / m); })(fig.light ?? [-0.55, -0.83]); g.lineJoin = g.lineCap = 'round';
   const t = { ink: INK, lw, line, K, brush: (P, w, col) => { g.fillStyle = col ?? INK; brush(g, P, w); },
     /** A pen stroke: full in the middle, tapering at both ends (or only one: ends = [a, b]). */
     pen: (pts, w = lw, col, ends = [1, 1]) => { const P = line(pts), n = P.length - 1; t.brush(P, P.map((_, i) => { const a = Math.min(1, i / n / 0.35), b = Math.min(1, (n - i) / n / 0.35); return Math.max(0.35, w * (ends[0] ? a ** 0.7 : 1) * (ends[1] ? b ** 0.7 : 1)); }), col); },
@@ -31,5 +36,4 @@ export function paint(fig, K, canvas) {
     if (q.ink !== false) { const w = lw * (q.w ?? 1), N = inkRun(P, w, true), W = i => w * (0.92 + 0.42 * Math.max(-0.45, -(N[i][0] * sg * L[0] + N[i][1] * sg * L[1])));
       if (!q.ink) { const Q = [...P, P[0], P[1]]; t.brush(Q, Q.map((_, i) => W(i % P.length))); } else for (const [a, b] of q.ink) { let i = at(a), e = at(b); if (e <= i) e += P.length; const Q = [], ws = []; for (; i <= e; i++) { Q.push(P[i % P.length]); ws.push(W(i % P.length)); } const n = Q.length - 1; t.brush(Q, ws.map((v, k) => v * Math.min(1, 0.25 + Math.min(k, n - k) / 9))); } }
     for (const [pts, w, ends] of q.lines || []) t.pen(pts, w ?? lw * 0.8, undefined, ends); }
-  const o = canvas(Math.round((x1 - x0) * K), Math.round((y1 - y0) * K)), h = o.getContext('2d'); h.imageSmoothingEnabled = true; h.imageSmoothingQuality = 'high'; h.drawImage(c, 0, 0, o.width, o.height); return o;
 }
