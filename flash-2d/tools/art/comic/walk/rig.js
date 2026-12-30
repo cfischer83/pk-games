@@ -19,7 +19,9 @@ export const DEFAULT = {
   chest: [-8, -216], neck: [-14, -248],                // from the hips, when upright
   head: [-16, -262], nod: 0.022,                       // where the head is hung on, from the hips
   arm: 96, forearm: 96, shoulder: [10, -206], shoulderFar: [-34, -204],
+  // Every hero has a manner of his own here; each of these may be one number or [near arm, far arm].
   swing: 0.52, swingAt: 0.06, elbow: 0.42, pump: 0.32, // arm swing either side of swingAt; bend of the elbow and how much more when the arm is in front
+  after: 0.04, follow: 0.06, hold: 0, wrist: 0,        // how late the arm answers the legs, and the forearm the arm (parts of a walk); how much it lingers at each end; how far the hand trails
 };
 
 /** Every joint at moment p. Points are [x, y]. */
@@ -42,9 +44,9 @@ export function pose(o, p) {
     return { hip, knee, ankle: A, pitch: -pitch * -1, foot: -pitch, toe, bend: Math.PI - 2 * Math.asin(clamp(d / (T + B))), down: q < S };
   };
   J.near = leg(p, 1); J.far = leg(p + 0.5, -1);
-  const arm = (q, side) => { const s = up(side > 0 ? R.shoulder : R.shoulderFar); s[0] += J.twist * side * 9; const f = Math.cos((q - 0.04) * 2 * Math.PI), late = Math.cos((q - 0.10) * 2 * Math.PI);                 // f +1: this arm is furthest back
-    const a = R.swingAt - R.swing * f, e = R.elbow + R.pump * (0.5 - 0.5 * late), dir = v => [-Math.sin(v), Math.cos(v)];                                          // a, e: forward is +
-    const el = [s[0] + dir(a)[0] * R.arm, s[1] + dir(a)[1] * R.arm], w = a + e, wr = [el[0] + dir(w)[0] * R.forearm, el[1] + dir(w)[1] * R.forearm]; return { shoulder: s, elbow: el, wrist: wr, upper: a, lower: w, bend: e, front: -f }; };
+  const arm = (q, side) => { const own = v => Array.isArray(v) ? v[side > 0 ? 0 : 1] : v, s = up(side > 0 ? R.shoulder : R.shoulderFar), hold = own(R.hold), late = own(R.after), at = d => { const c = Math.cos((q - d) * 2 * Math.PI); return c + hold * (Math.tanh(c * 2.6) / Math.tanh(2.6) - c); }; s[0] += J.twist * side * 9;
+    const f = at(late), g = at(late + own(R.follow)), a = own(R.swingAt) - own(R.swing) * f, e = own(R.elbow) + own(R.pump) * (0.5 - 0.5 * g), dir = v => [-Math.sin(v), Math.cos(v)];                       // f +1: this arm is furthest back; a, e: forward is +
+    const el = [s[0] + dir(a)[0] * R.arm, s[1] + dir(a)[1] * R.arm], w = a + e, wr = [el[0] + dir(w)[0] * R.forearm, el[1] + dir(w)[1] * R.forearm], hand = w - own(R.wrist) * Math.sin((q - late - own(R.follow)) * 2 * Math.PI); return { shoulder: s, elbow: el, wrist: wr, upper: a, lower: w, hand, bend: e, front: -f }; };
   J.nearArm = arm(p, 1); J.farArm = arm(p + 0.5, -1);
   return J;
 }
