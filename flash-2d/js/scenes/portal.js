@@ -70,7 +70,7 @@ export class PortalScene extends StoryScene {
   }
   /** The four of them, Flash in front. at(i) = where each one is; the light comes from the right. With gate they vanish into the portal there, and it draws in what trails behind them. */
   troop(f, t, H, G, at, lit, gate) {
-    const v = 0.42 * H / STEP, size = { flash: 0.97, zean: 0.92, foxina: 1.02, keenara: 1 }, back = { flash: 0, zean: -7, foxina: 3, keenara: -4 }, late = { flash: 0, zean: 0.37, foxina: 0.71, keenara: 0.18 };
+    const v = 0.42 * H / STEP, size = { flash: 0.97, zean: 0.92, foxina: 1, keenara: 1 }, back = { flash: 0, zean: -7, foxina: 3, keenara: -4 }, late = { flash: 0, zean: 0.37, foxina: 0.71, keenara: 0.18 };
     for (const i of [3, 1, 2, 0]) { const n = TEAM[i], x = at(i), y = G + back[n], p = this.pace(n, v * t, H * size[n]) + late[n]; const past = gate === undefined ? 0 : Math.max(0, x - gate); if (past > 80) continue; const near = gate === undefined ? 0 : seg(x, gate - 330, gate), eyes = gate === undefined || x < gate - SHUT ? 'head' : x < gate - SHUT + 26 ? 'half' : 'shut'; f.glow(x + 14, y + 2, 120, [0, 0, 0.02], 0.55 * (1 - seg(past, 0, 40)), { sy: 0.13, add: false });
       f.hero(n, x, y, H * size[n], p, { tint: [lerp(0.86, 0.94, lit), lerp(0.90, 0.98, lit), 1.04], rim: [...LIGHT, 0.95 * lit], edge: 15 + 10 * near, wash: [0.80, 0.95, 1, 0.30 * near * near + 0.7 * seg(past, 10, 80)], a: 1 - seg(past, 42, 78), eyes, seam: n === 'foxina' ? [0.45, 0.78] : [0, 0], gate: gate === undefined ? [0, 0, 0] : [f.place(gate - past * 1.9, 0)[0], 70, i * 7.3] }); }
   }

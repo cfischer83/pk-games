@@ -74,29 +74,29 @@ const TAIL = [[0, -15], [40, -27], [95, -42], [160, -52], [225, -52], [285, -43]
 const TAIL_JAG = [[222, -70, 1], [226, -44], [250, -30, 1], [226, -22, 1], [242, -10], [268, 0, 1], [234, 8, 1], [248, 20], [264, 32, 1], [232, 36, 1], [238, 52], [246, 72, 1]];
 const TAIL_FROM = Array.from({ length: 9 }, (_, i) => [i * 53, 0]);
 // ---- the collarbone: a fine line from the shoulder to the foot of the neck, the hollow above it, and the cord of the neck that runs down to it
-const CLAVICLE = [[-39, -583.5], [-31, -579.5], [-21, -580.5], [-10, -587], [1, -597]], BONE = [[-37, -593], [-29, -588.5], [-19, -590], [-8, -597], [0, -604], [0, -599], [-10, -589], [-21, -583], [-30, -582], [-37, -585.5]],
-  HOLLOW = [[-28.5, -596], [-20, -591], [-9, -597.5], [-1, -606], [-9, -611], [-17, -607], [-24, -601]], TENDON = [[-13, -630], [-17, -616], [-24.5, -600]];
+const CLAVICLE = [[-32.5, -582.5], [-26, -579.5], [-17, -580.5], [-7, -587]], BONE = [[-30, -588], [-24, -586.5], [-16, -588], [-6, -594.5], [-6, -588.5], [-17, -582.5], [-26, -581.5], [-31.5, -584]],
+  HOLLOW = [[-25, -595], [-17, -591.5], [-8, -597], [0, -605], [-9, -610], [-17, -607], [-23, -601]], TENDON = [[-8, -656], [-12, -636], [-17.5, -617], [-24.5, -598]];
 const TAIL_SPINE = [[34, -364], [84, -317], [142, -278], [208, -261], [272, -283], [308, -340], [309, -408], [289, -474], [254, -534]];       // down from the hips, then up in a curl behind her hair
 
 export default {
   rig: { hip: 364, thigh: 145, shin: 161, ankle: 66, heel: 38, ball: 54, hipGap: 8, stride: 370, reach: 106, lift: 34, roll: 0.78, toeUp: 0.26, bob: 9, lean: -0.05,
-    chest: [-8, -186], neck: [-12, -216], head: [-13, -231], nod: 0.016, arm: 77, forearm: 73, shoulder: [9, -179], shoulderFar: [-8, -178], 
+    chest: [-8, -186], neck: [-12, -216], head: [-13, -252], nod: 0.016, arm: 77, forearm: 73, shoulder: [10, -189], shoulderFar: [-8, -187], 
     // flowing: long, easy arms, the forearm follows late and the hand trails behind it
     swing: 0.19, swingAt: 0.05, elbow: 0.16, pump: 0.2, after: 0.07, follow: 0.12, wrist: 0.26 },
   line: 5,
   body(J) {
     const R = J.R, p = J.p, T = q => { const h = q[1] + 344, v = J.up([q[0], h < 0 ? h * 0.875 : h]); return q[2] ? [...v, 1] : v; }, Hd = pts => place(pts.map(([x, y, c]) => c ? [(x - OX) * K, (y - OY) * K, 1] : [(x - OX) * K, (y - OY) * K]), J.head[0], J.head[1], J.headTurn);
-    // torso with the neck; the pink front is painted inside it
-    const torso = [[-30, -668, 1], [-28, -622], [-28, -607], [-30.5, -600], [-36.5, -597], [-41.5, -590.5], [-43.5, -580], [-46, -566], [-50.5, -550], [-57, -534], [-63, -518.5], [-66, -504], [-64.5, -490], [-58, -479.5], [-45, -474, 1], [-38, -457], [-32, -434], [-42, -404], [-45, -376], [-41, -347], [-26, -324], [-3, -311], [22, -314], [42, -329], [57, -352], [54, -380], [40, -410], [25, -438], [25, -465], [31, -496], [35, -527], [34, -554], [27, -573], [16, -581], [8, -592], [5, -612], [5, -668, 1]].map(T), TP = smooth(torso);
-    const front = [[-90, -590, 1], [-46, -552, 1], [-31, -564, 1], [-29, -550, 1], [-17, -556, 1], [-17, -541, 1], [-5, -543, 1], [-10, -526], [-16, -506], [-14, -478], [-9, -452], [-11, -423], [-15, -393], [-18, -363], [-21, -335], [-19, -300, 1], [-90, -300, 1]].map(T);
+    // torso with the neck; the pink front is painted inside it. The front from the neck to the waist follows Cory's own edited picture (2026-12-29), read off it row by row
+    const torso = [[-30, -705, 1], [-28, -642], [-28, -620], [-28.5, -604.5], [-30, -595], [-33.5, -586.5], [-38, -577], [-42.5, -567.5], [-48, -558.5], [-53.5, -549.5], [-58.5, -539.5], [-61.5, -530], [-62.5, -520], [-61.5, -510], [-57.5, -501], [-51.5, -494.5], [-43.5, -490, 1], [-39.5, -476], [-35, -457], [-32, -435], [-42, -404], [-45, -376], [-41, -347], [-26, -324], [-3, -311], [22, -314], [42, -329], [57, -352], [54, -380], [40, -410], [25, -438], [25, -465], [33, -496], [39, -527], [39, -556], [33, -579], [23, -591], [14, -602], [7, -620], [5, -644], [5, -705, 1]].map(T), TP = smooth(torso);
+    const front = [[-90, -600, 1], [-45, -560, 1], [-28.5, -571.5, 1], [-28, -559, 1], [-15.5, -564, 1], [-15, -549, 1], [-4, -551, 1], [-9.5, -533], [-16, -506], [-14, -478], [-9, -452], [-11, -423], [-15, -393], [-18, -363], [-21, -335], [-19, -300, 1], [-90, -300, 1]].map(T);
     // arms: the near one keeps its own outline up to the shoulder and throws a thin tone on the body behind it
-    const arm = (a, near) => { const c = near ? FUR : FAR, pts = limb(a.shoulder, a.elbow, a.wrist, 30, [40, 37, 32, 31, 30, 27, 23]), ha = a.hand * 0.85 - 0.04, hp = q => place(q, a.wrist[0], a.wrist[1], ha, 1.33);
+    const arm = (a, near) => { const c = near ? FUR : FAR, pts = limb(a.shoulder, a.elbow, a.wrist, 30, [46, 40, 33, 31, 30, 27, 23]), ha = a.hand * 0.85 - 0.04, hp = q => place(q, a.wrist[0], a.wrist[1], ha, 1.33);
       const hand = near ? [mk(hp(NEAR_THUMB), c, 0, { w: 0.62, ink: [[1, 7]] }), ...NEAR_FINGERS.map(([q, w]) => mk(hp(cap(q, w)), c, 0, { w: 0.56 })), mk(hp(NEAR_HAND), c, 0, { w: 0.66, ink: [[0, 4], [9, 13]] })]
         : [...NEAR_FINGERS.map(([q, w]) => mk(hp(cap(q, w)), c, 0, { w: 0.56 })), mk(hp(NEAR_HAND), c, 0, { w: 0.66, ink: [[0, 4], [9, 13]] }), mk(hp(FAR_THUMB), c, 0, { w: 0.62, ink: [[1, 10]] })];
       return { pts, parts: [mk(pts, c, near ? 5 : 0, { w: 0.88, ink: near ? inkOut(pts, [TP], i => i <= 30) : undefined }), ...hand] }; };
     const farArm = arm(J.farArm, false), nearArm = arm(J.nearArm, true), shade = nearArm.pts.map(([x, y]) => [x + 7, y + 4]);
     const body = mk(torso, FUR, 8, { in: (g, t) => { t.fill(shade, FUR[1]); t.fill(front, PINK[0]); t.clip(front, () => t.fill(shade, PINK[1])); t.pen(front.slice(1, 16), t.lw * 0.85, undefined, [0, 1]);
-      t.fill(HOLLOW.map(T), FUR[1]); t.fill(BONE.map(T), '#a56edb'); t.pen(CLAVICLE.map(T), 3.6, undefined, [1, 1]); t.pen(TENDON.map(T), 2.4, undefined, [1, 1]); } });
+      t.fill(HOLLOW.map(T), FUR[1]); t.fill(BONE.map(T), '#a56edb'); t.pen(CLAVICLE.map(T), 3.1, undefined, [1, 1]); t.pen(TENDON.map(T), 2.4, undefined, [1, 1]); } });
     // legs
     const leg = (l, near) => { const c = near ? FUR : FAR, pts = limb(l.hip, l.knee, l.ankle, 58, [76, 74, 60, 50, 46, 46, 24], 5, 0.26, 4), a = l.foot, u = [l.knee[0] - l.ankle[0], l.knee[1] - l.ankle[1]], sa = Math.atan2(u[0], -u[1]), b = near ? BOOT : BOOTFAR;
       const Fp = q => place(flex(q, R.ball, R.ankle, l.toe), l.ankle[0], l.ankle[1], a), Sp = q => place(q, l.ankle[0], l.ankle[1], sa);
@@ -107,7 +107,7 @@ export default {
         mk(Fp(SOLE), S2, 0, { w: 0.8 }),
         mk(Sp(CUFF), b, near ? 6 : 4, { hi: near ? [[Sp([[-16, -80], [-16, -68], [-8, -67], [-8, -81]]), '#6f8ffb']] : [] })]; };
     // hair down the back
-    function hs([x, y, c]) { const u = clamp((y - 290) / 150), d = 7 * u ** 1.5 * wave(p * 2, -0.3 * u - (x - 350) / 260) + 2.4 * u * u * wave(p, 0.15 - 0.2 * u); return c ? [x + d, y + 0.1 * d, 1] : [x + d, y + 0.1 * d]; }
+    function hs([x, y0, c]) { const y = y0 + 14 * clamp((y0 - 270) / 130), u = clamp((y - 290) / 150), d = 7 * u ** 1.5 * wave(p * 2, -0.3 * u - (x - 350) / 260) + 2.4 * u * u * wave(p, 0.15 - 0.2 * u); return c ? [x + d, y + 0.1 * d, 1] : [x + d, y + 0.1 * d]; }
     const mane = mk(Hd(MANE.map(hs)), HAIR, 0, { ink: [[3, 29]], sh: [Hd(HAIR_TONE.map(hs))], hi: [[Hd(STREAK), '#9a5bcc']], lines: HAIR_LINES.map(l => [Hd(l.map(hs)), 2.8 * K, [1, 1]]) });
     // tail
     const spine = sway(TAIL_SPINE, p, 15, 0.36, 2, [1, 0.35]).map(([x, y], i) => [x + 5 * (i / 8) ** 1.3 * wave(p, 0.2), y]).map(T), tw = pts => follow(pts, TAIL_FROM, spine), tip = [...TAIL_JAG, [423, 140, 1], [423, -140, 1]];
