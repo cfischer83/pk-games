@@ -361,6 +361,15 @@
   },
   "portal_word": {
    "file": "sfx/portal_word.mp3"
+  },
+  "story_beam": {
+   "file": "sfx/story_beam.mp3"
+  },
+  "story_flak": {
+   "file": "sfx/story_flak.mp3"
+  },
+  "story_forest": {
+   "file": "sfx/story_forest.mp3"
   }
  }
 }
