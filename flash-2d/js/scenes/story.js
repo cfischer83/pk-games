@@ -26,7 +26,7 @@ export class StoryScene {
   }
   enter() { this.over = false; this.cue = null; this.said = -1; this.sfxAt = -1e-6; this.game.view.film.hidden = false; if (!this.film?.ok) { this.finish(); return; } this.cueMusic(); }
   exit() { this.over = true; try { this.air?.stop(); } catch {} this.game.view.film.hidden = true; this.film?.destroy?.(); }
-  finish() { if (this.over) return; this.over = true; this.onDone(); }
+  finish() { if (this.over) return; this.over = true; this.onDone(this.leaving !== undefined); }
   index() { let k = 0; this.shots.forEach((s, i) => { if (this.T >= s.start) k = i; }); return k; }
   cueMusic() { const m = this.shots[this.index()].music; if (m && m !== this.cue) { this.cue = m; this.game.audio.music(m, { fade: 1.4 }); } }
   /** Every point the player can step to: the start of each line, or of each shot without one. */

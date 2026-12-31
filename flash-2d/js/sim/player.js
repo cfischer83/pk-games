@@ -5,6 +5,7 @@ export const P = {
   stick: 2.4, dashSpeed: 9.5, dashTime: 15, homeRange: 168, coyote: 6, buffer: 7,
 };
 const STAND = 20, BALL = 14, HALF = 6, SIDE = 10;
+const GAIT = { walk: 8, run: 8, shoot_run: 6 };      // frames of a full step, left and right
 const sign = v => v < 0 ? -1 : 1, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const tmp = {};
 
@@ -13,7 +14,7 @@ export class Player {
     Object.assign(this, { x, y, vx: 0, vy: 0, gs: 0, run: null, s: 0, ground: false, plat: null, face: 1, angle: 0, tx: 1, ty: 0,
       ball: false, charging: false, rev: 0, crouch: false, lookup: false, skid: 0, push: 0, lock: 0, bolts, invuln: 0, hurtT: 0, dead: 0,
       dashT: 0, dashBuf: 0, dashAge: 0, aimX: 0, aimY: 0, dashX: 0, dashY: 0, target: null, lockOn: null, canDouble: false, canDash: false, jumping: false, sprung: 0, shootT: 0, shootCd: 0, air: 0, coyoteT: 0, bufferT: 0,
-      ignore: null, ignoreT: 0, done: null, over: 0, ride: null, anim: 'idle', animT: 0, idleT: 0, held: {}, frozen: false, combo: 0 });
+      ignore: null, ignoreT: 0, done: null, over: 0, ride: null, hoop: false, anim: 'idle', animT: 0, idleT: 0, held: {}, frozen: false, combo: 0 });
   }
   get h() { return this.ball || this.charging ? BALL : STAND; }
   /** True while touching an enemy hurts it instead of Flash. */
@@ -145,7 +146,7 @@ export class Player {
   block(d, pen) { this.gs = 0; if (this.run) { this.s -= d * pen; this.s = clamp(this.s, 0, this.run.len); this.place(); } else this.x -= d * pen; this.push = 4; if (this.ball) this.ball = false; }
   ridePlat(w) {
     const o = this.plat, px = this.x;
-    if (o.gone || o.falling) { this.plat = null; this.ground = false; this.vx = this.gs; this.vy = o.vy || 0; this.coyoteT = P.coyote; return; }
+    if (o.gone || o.falling || o.off) { this.plat = null; this.ground = false; this.vx = this.gs; this.vy = o.vy || 0; this.coyoteT = P.coyote; return; }
     this.x += this.gs + (o.dx || 0); this.y = o.y - this.h; this.tx = 1; this.ty = 0; this.angle = 0; this.vx = this.gs; this.vy = 0;
     this.wallCheck(w, px);
     if (Math.abs(this.x - o.x) > o.w / 2 + 6) { this.plat = null; this.ground = false; this.vx = this.gs + (o.dx || 0); this.vy = 0; this.coyoteT = P.coyote; }
@@ -198,7 +199,7 @@ export class Player {
       } else { this.vx = this.dashX * this.dashV; this.vy = this.dashY * this.dashV; }
       if (this.dashT === 0) { this.vx = clamp(this.vx, -7.5, 7.5); this.vy = clamp(this.vy, -4.5, 7); }
     } else {
-      if (this.airLock > 0) this.airLock--;                       // thrown by a launcher: let the arc play out
+      if (this.airLock > 0) { if (!--this.airLock) this.hoop = false; }                       // thrown by a launcher: let the arc play out
       else if (dir && free) {
         if (this.vx * dir < P.top) this.vx = this.vx * dir + P.airAcc * (this.vx * dir < 0 ? 2 : 1) > P.top ? dir * P.top : this.vx + dir * P.airAcc * (this.vx * dir < 0 ? 2 : 1);
         this.face = dir;
@@ -295,7 +296,7 @@ export class Player {
   }
   landPlat(w, o) { const fall = this.vy; this.run = null; this.plat = o; this.gs = this.vx - (o.dx || 0); this.landed(w, fall, false); this.y = o.y - this.h; this.angle = 0; o.step?.(w); return true; }
   landed(w, fall, keepBall) {
-    this.ground = true; this.ball = keepBall; this.jumping = false; this.dashT = 0; this.target = null; this.sprung = 0; this.hurtT = 0; this.coyoteT = 0; this.ignore = null;
+    this.ground = true; this.hoop = false; this.ball = keepBall; this.jumping = false; this.dashT = 0; this.target = null; this.sprung = 0; this.hurtT = 0; this.coyoteT = 0; this.ignore = null;
     if (fall > 3) w.emit('land', this, { hard: fall > 9 });
   }
 
@@ -304,8 +305,8 @@ export class Player {
     if (this.shootCd || this.hurtT > 0 || this.charging || (this.ball && this.ground) || this.dashT) return;
     if (!this.ground) this.setBall(false);
     this.shootCd = 13; this.shootT = 22;
-    const a = this.ground ? this.angle : 0, c = Math.cos(a), s = Math.sin(a), f = this.face, up = this.crouch ? -12 : 2;
-    const x = this.x + c * 24 * f + s * up, y = this.y + s * 24 * f - c * up;
+    const a = this.ground ? this.angle : 0, c = Math.cos(a), s = Math.sin(a), f = this.face, up = this.crouch ? -10 : 2, reach = this.crouch ? 20 : 22;
+    const x = this.x + c * reach * f + s * up, y = this.y + s * reach * f - c * up;
     const v = 10.5 + Math.max(0, (this.ground ? this.gs : this.vx) * f) * 0.7;
     w.fire({ x, y, vx: c * v * f, vy: s * v * f, angle: a, face: f });
     w.emit('laser', this, { x, y });
@@ -338,15 +339,15 @@ export class Player {
     else if (this.skid > 0 && v > 0.5) a = 'skid';
     else if (this.push > 0) a = 'push';
     else if (v > 5.7) a = aim ? 'shoot_sprint' : 'sprint';
-    else if (v > 0.25) a = aim ? 'shoot_run' : 'run';
+    else if (v > 0.25) a = aim ? 'shoot_run' : v < 1.5 ? 'walk' : 'run';
     else if (aim) a = 'shoot_stand';
     else if (this.lookup) a = 'lookup';
     else if (this.edge()) a = 'balance';
     else a = this.idleT > 300 ? 'bored' : 'idle';
     this.idleT = a === 'idle' || a === 'bored' ? this.idleT + 1 : 0;
-    if (a !== this.anim) { this.anim = a; if (!(a.endsWith('run') && this.prevAnim?.endsWith('run'))) this.animT = 0; this.prevAnim = a; }
+    if (a !== this.anim) { const from = GAIT[this.anim], to = GAIT[a]; this.animT = from && to ? this.animT % from * to / from : 0; this.anim = a; }      // from one gait to another: the same foot stays in front
     // Legs and spin follow the actual speed
-    this.animT += a === 'run' || a === 'shoot_run' ? 0.06 + v * 0.035 : a === 'sprint' || a === 'shoot_sprint' ? 0.34 : a === 'ball' ? 0.16 + Math.min(0.4, this.speed * 0.035) : a === 'spindash' ? 0.45 : 0.12;
+    this.animT += a === 'walk' ? v / 3.5 : a === 'run' ? 0.08 + v * 0.06 : a === 'shoot_run' ? 0.06 + v * 0.045 : a === 'sprint' || a === 'shoot_sprint' ? 0.34 : a === 'ball' ? 0.16 + Math.min(0.4, this.speed * 0.035) : a === 'spindash' ? 0.45 : a === 'idle' ? 0.104 : 0.12;
   }
   edge() { if (this.plat) return Math.abs(this.x - this.plat.x) > this.plat.w / 2 - 3; const r = this.run; return !!r && ((!r.next && this.s > r.len - 3) || (!r.prev && this.s < 3)); }
 }

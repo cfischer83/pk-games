@@ -7,24 +7,13 @@
 // The rule for going down: shelves reach out from the walls by turns, so every drop ends on the clear strip beside the wall. What can
 // hurt him stands farther along the shelf, where he sees it coming. tools/fair.mjs steps off every edge and checks this.
 
+import { HALL, caveTools } from './cave.js';
+
 const WAVE = 0.86;     // the second of two jets stops a moment after the first: good timing takes him past both
-const HALL = 176;      // usual height of a passage: the roof stays in the picture
 
 function build(L) {
-  /** A stretch of cave floor with a passage dug along it. */
-  const road = (x, y, fn, h = HALL, o = {}) => { const r = L.run(x, y, { fill: 'mass', style: deep }); fn(r); L.tunnel(r, h, o); return r; };
-  /** Poison in a hollow, w wide, level with a floor at y. */
-  const pool = (x, y, w, h = HALL, d = 44) => { L.room(x, y - h, x + w, y + d); L.put('poison', x + w / 2, y + 8, { w, d }); };
-  /** The same with a roof that comes down to `low` around some points: [x, half width] each, or [x, half width, how low]. */
-  const lowpool = (x, y, w, h, low, spots) => { L.room(x, y - Math.min(110, low), x + w, y + 44); L.put('poison', x + w / 2, y + 8, { w, d: 44 }); let a = x; for (const [c, r, l = low] of spots) { if (c - r > a) L.room(a, y - h, c - r, y); L.room(c - r, y - l, c + r, y); a = c + r; } if (a < x + w) L.room(a, y - h, x + w, y); };
-  const stal = (x, y, o = {}) => L.put('stal', x, y - 60, { roof: true, ...o });
-  /** Steam out of the floor, or down from the roof. */
-  const jet = (x, y, o = {}) => L.put('steam', x, y - 40, o.dir === 'down' ? { roof: true, ...o } : { floor: true, ...o });
-  const on = (type, x, y, o = {}) => L.put(type, x, y - 30, { floor: true, ...o });
-  const mark = (n, x, y, flip = false) => L.put('prop', x, y, { n: 'c.' + n, flip });
-  const bolt = (x, y) => L.put('bolt', x, y - 30);
-  const ledge = (x, y, w, h = 40) => L.slab(x, y, w, h, { style: deep });
-  let deep = 'deck', r;
+  const C = caveTools(L), { road, pool, lowpool, stal, jet, on, mark, bolt, ledge } = C;
+  let r;
 
   // ------------------------------------------------------------------ the mouth: daylight, one thing at a time
   r = road(0, 0, q => q.flat(90).put('start').flat(470));
@@ -115,7 +104,7 @@ function build(L) {
   ledge(K, h1 + 292, 310); stal(K + 150, h1 + 292, { big: true, lead: 18 }); jet(K + 196, h1 + 292, { period: 210 }); on('spikes', K + 246, h1 + 292); bolt(K + 286, h1 + 292); down(K + 366, h1 + 292);
   ledge(K + 110, h1 + 438, 310); jet(K + 272, h1 + 438, { period: 210 }); on('spikes', K + 204, h1 + 438); down(K + 58, h1 + 438);
   L.below(K, h1 - 210, K + 590, k1 - 60);
-  deep = 'deck2'; on('beacon', K + 56, k1, { id: 'i0', over: 150 }); mark('arrow', K + 130, k1 - 60); pool(K + 250, k1, 96, 150);
+  C.deep = 'deck2'; on('beacon', K + 56, k1, { id: 'i0', over: 150 }); mark('arrow', K + 130, k1 - 60); pool(K + 250, k1, 96, 150);
   L.via([H - 600, h1 - 25], [K + 370, h1 + 126], [K + 90, h1 + 126], [K + 60, h1 + 272], [K + 330, h1 + 272], [K + 364, h1 + 418], [K + 90, h1 + 418], [K + 60, k1 - 25]);
 
   // ------------------------------------------------------------------ the slide: down among the blue crystals
@@ -136,7 +125,7 @@ function build(L) {
 }
 
 export default {
-  id: 'temporal-cavern', number: 3, name: 'Temporal Cavern', theme: 'cavern', music: 'level3', bossMusic: 'keeper', endMusic: 'reunion', par: 7, build, boss: 'demon', after: 'portal',
+  id: 'temporal-cavern', number: 3, name: 'Temporal Cavern', theme: 'cavern', cast: ['zean', 'foxina', 'keenara'], music: 'level3', bossMusic: 'keeper', endMusic: 'reunion', par: 7, build, boss: 'demon', after: 'portal',
   bossName: 'The Keeper', bossArt: 'img/story2/demon.webp', bossIcon: 'hud.demon',
   /** From x, to x, words, and from y, to y where passages lie one above the other. */
   hints: [[430, 640, () => 'The green pools are poison. Jump over them', -300, 60], [760, 1130, () => 'Brown stalactites are loose. Keep moving, or wait for them to drop', -300, 60], [1200, 1420, () => 'Steam spits before it blows. Wait for it to stop', -300, 60]],

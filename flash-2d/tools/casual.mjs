@@ -17,6 +17,7 @@ function player(seed) {
     const floorAt = dx => { let b = null; for (const s of w.solids) if (!s.gone && Math.abs(s.x - (x + dx)) < s.w / 2 && s.y > y - 100 && s.y < y + 190) b = s.y; const q = T.floorBelow(x + dx, y - 70, 260); return q ? (b === null ? q.y : Math.min(b, q.y)) : b; };
     const v = Math.max(2.5, Math.abs(p.gs || p.vx)), look = 26 + v * 9 * (0.7 + rnd() * 0.6);
     const foe = w.enemies.filter(e => !e.dead && e.x > x - 10 && e.x < x + 130 && Math.abs(e.y - y) < 90).sort((a, b) => a.x - b.x)[0];
+    if (def.theme === 'light') { const o = cityPlay(w, p, rnd, go, cave); if (o) return o; }
     const boss = w.boss;
     if (boss) return level.path ? keeperPlay(w, p, rnd, go) : bossPlay(w, p, rnd, go); if (level.path) return cavePlay(w, p, rnd, go, cave);
     const vent = p.ground && w.objs.find(o => o.type === 'vent' && Math.abs(o.x - x) < 26 + Math.abs(p.gs) * 9 && Math.abs(o.x - x) > 18 && (o.x > x) === (p.gs >= 0) && Math.abs(o.y - foot) < 30); if (vent && (vent.on || vent.warn) && rnd() < 0.93 && w.chase?.dir !== 'up') return p.gs > 0.5 ? { left: true } : p.gs < -0.5 ? { right: true } : {};
@@ -80,7 +81,7 @@ const sg = v => v < 0 ? -1 : 1, to = (d, o = {}) => ({ right: d > 0, left: d < 0
 function cavePlay(w, p, rnd, go, st) {
   const P = level.path, foot = p.y + p.h; st.prog = P.along(p.x, p.y, st.prog, 420); if (st.prog > st.best + 5) { st.best = st.prog; st.idle = 0; } else st.idle++;
   const sure = st.best - st.prog < 160 ? st.best : st.prog;      // round a bend once is round it
-  let i = P.s.findIndex(s => s > sure + 16); if (i < 0) i = P.pts.length - 1; const [nx, ny] = P.pts[i], rise = foot - 20 - ny, dir = Math.abs(nx - p.x) > 16 ? sg(nx - p.x) : sg((P.pts[i + 1]?.[0] ?? nx + 1) - p.x), v = Math.abs(p.gs);
+  let i = P.s.findIndex(s => s > sure + 16); if (i < 0) i = P.pts.length - 1; if (st.i === i + 1 && P.s[i] - sure < 40) i = st.i; st.i = i; const [nx, ny] = P.pts[i], rise = foot - 20 - ny, dir = Math.abs(nx - p.x) > 16 ? sg(nx - p.x) : sg((P.pts[i + 1]?.[0] ?? nx + 1) - p.x), v = Math.abs(p.gs);
   const ends = level.ends ??= level.runs.flatMap(r => { const n = r.px.length - 1; return [{ a: r.px[0], b: r.px[0] + 70, y: r.py[0] }, { a: r.px[n] - 70, b: r.px[n], y: r.py[n] }]; });
   const tops = [...ends, ...level.blocks.map(b => ({ a: b.x, b: b.x + b.w, y: b.y })), ...w.solids.filter(s => !s.gone && !s.off).map(s => ({ a: s.x - s.w / 2, b: s.x + s.w / 2, y: s.y, s }))].filter(t => t.a < p.x + 420 && t.b > p.x - 420).map(t => {      // only the part of a ledge that is neither spiked nor under a jet
     for (const o of w.objs) { const [a, b] = o.type === 'spikes' && Math.abs(o.y - t.y) < 6 ? [o.x - o.w / 2 - 8, o.x + o.w / 2 + 8] : o.steam && (o.dir === 'left' || o.dir === 'right') && o.y > t.y - 60 && o.y < t.y ? (o.dir === 'left' ? [o.x - 104, o.x] : [o.x, o.x + 104]) : o.steam && o.dir === 'up' && Math.abs(o.y - t.y) < 6 ? [o.x - 20, o.x + 20] : [0, 0]; if (b > t.a && a < t.b) t = a - t.a > t.b - b ? { ...t, b: a } : { ...t, a: b }; } return t; });
@@ -112,7 +113,7 @@ function cavePlay(w, p, rnd, go, st) {
     let best = null, q = -1e9; for (const t of tops) { const up = foot - t.y; if (t.s && t.s === p.plat || up < 18 || up > 146) continue; const d = Math.max(0, t.a - p.x, p.x - t.b); if (d > 175) continue; const val = up * 0.5 - d * 0.5 - Math.hypot((t.a + t.b) / 2 - nx, t.y - 20 - ny) * 0.8; if (val > q) { q = val; best = { t, d }; } }
     if (best) { const under = p.x > best.t.a - 12 && p.x < best.t.b + 12, solid = !best.t.s; if (under && solid) { const out = Math.abs(p.x - best.t.a) < Math.abs(best.t.b - p.x) ? -1 : 1; const edge = p.plat ? p.plat.x + out * p.plat.w / 2 : p.run ? (out < 0 ? p.run.minX : p.run.maxX) : 0; if (p.plat && (edge - p.x) * out < 22) return {}; return to(out); }
       if (p.plat?.dy && !best.t.s && foot - best.t.y > 104) return Math.abs(p.x - p.plat.x) > 12 ? to(p.plat.x - p.x) : {};      // on a lift: ride it up first
-      const lift = best.t.s, bad = w.objs.find(o => o.steam && (o.on || o.warn) && Math.abs(o.y - best.t.y) < 70 && (o.dir === 'left' || o.dir === 'right' ? o.x > best.t.a - 110 && o.x < best.t.b + 110 : o.x > best.t.a - 16 && o.x < best.t.b + 16)); if (bad && rnd() < 0.9) return v > 0.6 ? to(-sg(p.gs)) : {}; if (lift && lift.dx && Math.abs(best.d) > 90) return {}; if (v > 3) return to(-sg(p.gs)); if (best.d > 58) { const e = p.plat ? p.plat.x + sg((best.t.a + best.t.b) / 2 - p.x) * (p.plat.w / 2 - 12) : null; if (e !== null && Math.abs(e - p.x) < 8) return hop(best.t); return p.run && Math.min(p.x - p.run.minX, p.run.maxX - p.x) < 20 ? hop(best.t) : to((best.t.a + best.t.b) / 2 - p.x); } return hop(best.t); }
+      const lift = best.t.s, bad = w.objs.find(o => o.steam && (o.on || o.warn) && Math.abs(o.y - best.t.y) < 70 && (o.dir === 'left' || o.dir === 'right' ? o.x > best.t.a - 110 && o.x < best.t.b + 110 : o.x > best.t.a - 16 && o.x < best.t.b + 16)); if (bad && rnd() < 0.9) return v > 0.6 ? to(-sg(p.gs)) : {}; if (lift && lift.dx && Math.abs(best.d) > 90) { const d = sg((best.t.a + best.t.b) / 2 - p.x), e = p.plat ? p.plat.x + d * p.plat.w / 2 : p.run ? (d < 0 ? p.run.minX : p.run.maxX) : p.x; return (e - p.x) * d > 18 ? v > 1.6 ? {} : to(d) : v > 0.5 ? to(-sg(p.gs)) : {}; } if (v > 3) return to(-sg(p.gs)); if (best.d > 58) { const e = p.plat ? p.plat.x + sg((best.t.a + best.t.b) / 2 - p.x) * (p.plat.w / 2 - 12) : null; if (e !== null && Math.abs(e - p.x) < 8) return hop(best.t); return p.run && Math.min(p.x - p.run.minX, p.run.maxX - p.x) < 20 ? hop(best.t) : to((best.t.a + best.t.b) / 2 - p.x); } return hop(best.t); }
   }
   // ---- riding
   if (p.plat?.type === 'raft') { const f = p.plat; if (f.aim !== null && Math.abs(f.aim - f.x) < 22 || st.idle > 340) return go(34, t => to(dir, { jump: t < 15 })); const jetDown = w.objs.find(o => o.steam && (o.on || o.warn) && o.dir === 'down' && (o.x - p.x) * dir > -20 && Math.abs(o.x - p.x) < 60); if (jetDown && rnd() < 0.85) return (p.x - f.x) * -dir < 36 ? to(-dir) : {}; return Math.abs(p.x - f.x) > 20 ? to(f.x - p.x) : {}; }
@@ -129,6 +130,52 @@ function cavePlay(w, p, rnd, go, st) {
   if (rnd() < 0.002) return go(14, () => ({}));
   return v > 4.6 && rnd() < 0.8 ? {} : to(dir);      // it is a cave: nobody runs flat out
 }
+/** Level 5: watches for red eyes, shoots what is charged, works out the red locks, and goes from roof to roof, light to light, awning to awning. */
+function cityPlay(w, p, rnd, go, st) {
+  const foot = p.y + p.h, v = Math.abs(p.gs), ride = p.plat, zone = level.zones.find(z => p.x >= z.x0 && p.x < z.x1), brake = () => (v > 0.7 ? to(-sg(p.gs)) : {}); if (zone?.kind === 'fast') return p.run?.style === 'rail' || p.hoop ? { right: true } : null;
+  const once = (k, chance) => { const m = st.once ??= new Map(); if (!m.has(k)) m.set(k, rnd() < chance); return m.get(k); };
+  if (p.hurtT > 0) return {};
+  // ---- a red eye close by: jumps in time, or does not notice
+  const red = w.enemies.find(e => !e.dead && e.type === 'gnat' && !e.live && (e.state === 'dart' && Math.hypot(e.x - p.x, e.y - p.y) < 74 && (p.x - e.x) * e.vx > 0));
+  if (red && p.ground && once('d' + red.slot + red.x0 + ',' + (w.clock - red.st), 0.6)) return go(18, t => ({ ...(ride || w.lock ? {} : { right: true }), jump: t < 10 }));
+  const mine0 = w.enemies.find(e => !e.dead && e.type === 'mine' && Math.abs(e.x - p.x) < 90 + v * 8 && Math.abs(e.y - p.y) < 60); if (mine0 && p.ground && !ride) { if (mine0.phase !== 'off') { if (once('m' + Math.floor(mine0.t / 230), 0.85)) return Math.abs(mine0.x - p.x) < 60 ? to(p.x - mine0.x) : brake(); } else if (Math.abs(mine0.x - p.x) < 70) return go(24, t => ({ right: true, jump: t < 9 })); }
+  // ---- charged ones: turns to them and fires when they are in line, hops at the last moment if he missed
+  const hot = w.enemies.filter(e => !e.dead && e.live && Math.abs(e.x - p.x) < 215 && w.active(e, -6)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+  if (hot && p.ground) { const d = sg(hot.x - p.x), near = Math.abs(hot.x - p.x), line = Math.abs(p.y - 2 - hot.y) < 11; if (near < 52 && Math.abs(hot.y - p.y) < 34 && once('h' + hot.st + hot.x0, 0.5)) return go(16, t => ({ jump: t < 10 })); if (p.face !== d) return rnd() < 0.2 ? go(3, () => to(d)) : brake(); if (line && !p.shootCd) return rnd() < 0.13 ? go(4, t => ({ shoot: t === 1 })) : brake(); if (!line && near < 170 && hot.y < p.y - 14 && hot.o.still && rnd() < 0.05) return go(30, t => ({ jump: t < 12, shoot: Math.abs(p.y - 2 - hot.y) < 9 && t % 6 === 1 })); if (near < 120 || w.lock) return brake(); }
+  // ---- a barrier: goes up to it, wonders for a while, then does what the lock asks for, not always well
+  const bar = w.solids.find(s => s.type === 'barrier' && !s.gone && !s.open && s.x > p.x && s.x - p.x < 330 && Math.abs(s.y + s.hh - foot) < 60);
+  if (bar && p.ground && !(ride && Math.abs(ride.v) > 0.2)) {
+    const lock = w.objs.filter(o => o.mark && bar.o.locks.includes(o.id))[0], d = bar.x - p.x; st.seen = st.bar === bar.id ? (st.seen || 0) + 1 : 0; st.bar = bar.id; if (d > 120) return v > 3 ? {} : to(1); if (v > 0.5) return brake(); if (p.face < 0) return go(2, () => to(1));
+    if (st.seen < 40 + 170 * (bar.id === 'p' ? 1 : 0.3) || !lock) return {}; if (rnd() > 0.06) return {}; const how = lock.o.how, off = (rnd() - 0.5) * 20;
+    if (how === 'stand') return go(20, t => ({ shoot: t === 1 })); if (how === 'duck') return go(24, t => ({ down: true, shoot: t === 9 })); let shot = false; return go(46, t => { const f = !shot && t > 3 && Math.abs(p.y - 2 - lock.y - off) < 7; if (f) shot = true; return { jump: t < 14, shoot: f }; });
+  }
+  if (ride?.type === 'tram' && ride.state !== 'done' || w.lock) { const T = ride ?? w.solids.find(s => s.type === 'tram'); return Math.abs(p.x - T.x) > 40 && p.ground ? to(T.x - p.x) : p.ground ? brake() : {}; }
+  // ---- everything that can be stood on near by, and where it will be in a moment
+  const holo = (s, t) => { const c = ((w.clock + t + (s.o.phase ?? 0) * s.period) % s.period + s.period) % s.period; return c < s.duty * s.period - 6; };
+  const list = [...T.runs.filter(r => r.style !== 'rail' && r.minX < p.x + 460 && r.maxX > p.x - 300).map(r => { const e = Math.max(r.minX, Math.min(r.maxX, p.x)); return { a: r.minX, b: r.maxX, y: r.yAt(e) ?? r.minY, dx: 0, r }; }),
+    ...w.solids.filter(s => !s.gone && !s.box && Math.abs(s.x - p.x) < 420).map(s => ({ a: s.x - s.w / 2, b: s.x + s.w / 2, y: s.y, dx: s.dx || 0, s, ok: s.type === 'holo' ? holo(s, 36) && holo(s, 60) : s.type === 'car' ? !s.off && s.x - s.x0 > 60 : true })), ...w.objs.filter(o => o.type === 'awning' && Math.abs(o.x - p.x) < 320).map(o => ({ a: o.x - 34, b: o.x + 34, y: o.y, dx: 0, aw: o }))];
+  const gates = w.objs.filter(o => o.type === 'gate' && Math.abs(o.x - p.x) < 260);
+  if (!p.ground) {
+    if (p.vy < -5 && !p.jumping && st.aim?.aw) { const n = list.filter(q => (q.a + q.b) / 2 > p.x + 60).sort((a, b) => a.a - b.a)[0]; if (n) st.aim = n; } const k = st.aim; if (k) { const s = k.s, x = s ? s.x : (k.a + k.b) / 2, y = s ? s.y : k.y, half = (k.b - k.a) / 2, tx = Math.max(x - half + 14, Math.min(x + half - 14, p.x)) + (s?.dx || 0) * 14, d = tx - p.x - p.vx * 9; if (p.vy > 1.4 && p.canDouble && !p.hoop && (foot > y - 22 && Math.abs(x - p.x) > half - 4 && foot < y + 70)) return go(12, () => to(x - p.x, { jump: true })); return Math.abs(d) < 5 ? {} : to(d); }
+    const under = list.find(q => p.x > q.a && p.x < q.b && q.y > foot && q.y < foot + 260); if (!under && p.vy > 2 && p.canDouble) return go(14, () => ({ right: true, jump: true })); return under ? { right: p.vx < 1 } : { right: true };
+  }
+  st.aim = null; st.still = Math.abs(p.x - (st.lx ?? 0)) > 30 ? 0 : (st.still || 0) + 1; if (!st.still) st.lx = p.x; if (st.still > 700) { st.still = 0; return go(50, t => ({ [rnd() < 0.5 ? 'left' : 'right']: true, jump: t < 14 })); }
+  const leap = (q, high, far) => { st.aim = q; const slip = Math.floor(rnd() * 7), dbl = high > 82 || far > 118, d = sg((q.a + q.b) / 2 - p.x); return go(slip + (dbl ? 40 : 20), t => t < slip ? {} : ({ ...(far > 2 || Math.abs((q.a + q.b) / 2 - p.x) > 26 ? to(d) : {}), jump: t < slip + (high > 40 || far > 60 ? 17 : 11) || dbl && t > slip + 25 })); };
+  const mine = ride ? { a: ride.x - ride.w / 2, b: ride.x + ride.w / 2 } : { a: p.run?.minX ?? -1e9, b: p.run?.maxX ?? 1e9 };
+  // ---- the climb: the next thing up within a jump, if it will still be there
+  if (zone?.name === 'the climb' && p.x > thing('c0').x + 200 && p.x < thing('d0').x - 100 && foot > thing('d0').y + 20) {
+    let best = null, q = -1e9; for (const t of list) { const up = foot - t.y, x = (t.a + t.b) / 2; if (up < 26 || up > 136 || t.r && t.r.fill === 'bottom' && up > 110) continue; const far = Math.max(0, t.a - p.x, p.x - t.b); if (far > 170) continue; const val = up * 0.4 - far * 0.35 + (t.r?.fill === 'bottom' ? 60 : 0) - (st.last === t.s ? 40 : 0); if (val > q) { q = val; best = { ...t, up, far, x }; } }
+    if (!best) return ride ? {} : to(thing('c0').x + 330 - p.x); if (best.s && !best.ok && rnd() < 0.93) return brake(); const edge = best.x > p.x ? mine.b : mine.a; if (best.far > 110 && Math.abs(edge - p.x) > 16) return v > 2.2 ? brake() : to(edge - p.x); if (v > 2.6) return brake(); if (rnd() < 0.9) return brake(); return leap(best, best.up, best.far);
+  }
+  // ---- the way on to the right: runs, and at an edge picks the next thing to land on
+  const beam = gates.find(o => o.x > p.x && o.x - p.x < 120 + (ride?.dx || 0) * 20 && foot > o.y - o.h - 4 && foot - 40 < o.y); const over = gates.find(o => o.x > p.x && o.x - p.x < 60 + v * 9 && Math.abs(o.y - foot) < 12 && !ride); if (over && (over.on || over.warn)) return v > 0.8 ? to(-1) : {};
+  const edge = mine.b - p.x, end = edge < 30 + v * 5 || ride; if (!end) return v > 5 && rnd() < 0.5 ? {} : { right: true };
+  let best = null, q = -1e9; for (const t of list) { if (t.s && t.s === ride || t.r && t.r === p.run) continue; const up = foot - t.y, T0 = 30, a = t.a + t.dx * T0, b = t.b + t.dx * T0, x = (a + b) / 2, far = Math.max(0, a - p.x - (ride?.dx || 0) * 6, p.x - b); if (up > 128 || up < -190 || far > (up > 60 ? 120 : 165) || x < p.x - 60 || t.ok === false) continue; if (gates.some(o => o.o.duty > 1 && foot > o.y - o.h - 30 && (o.x - p.x) * (o.x - x) < 0 && t.y > o.y - o.h - 6 && t.y - 50 < o.y)) continue;
+    const hit = gates.some(o => o.o.duty > 1 && o.x > x && o.x - x < 150 && t.y > o.y - o.h - 4 && t.y - 40 < o.y), val = (x - p.x) * 0.5 + (t.r && t.r.fill === 'bottom' ? 90 : 0) + (t.dx > 0 ? 40 * t.dx : t.dx * 30) - Math.max(0, up - 60) * 0.5 - (up < -60 ? 80 : 0) - (hit ? 90 : 0) - far * 0.3; if (val > q) { q = val; best = { ...t, up, far }; } }
+  if (ride && ride.type === 'car' && !beam && ride.dx > 0 && (!best || best.r === undefined && q < 90)) return Math.abs(p.x - ride.x) > 22 ? to(ride.x - p.x) : brake();
+  if (!best) return edge < 24 || ride && ride.w < 100 ? brake() : { right: true }; if (rnd() < 0.86 && v < 2) return ride && ride.w < 100 ? (Math.abs(p.x - ride.x) > 26 ? to(ride.x - p.x) : brake()) : edge > 20 ? to(1) : brake(); return leap(best, Math.max(0, best.up), best.far);
+}
+const thing = id => beacons.find(b => b.o.id === id);
 /** The keeper: away from where shells land, into a corner when he dives, into the gap when rock comes down, at him when he tires. */
 function keeperPlay(w, p, rnd, go) {
   const b = w.boss, L = w.lock.x, R = L + w.viewW, dx = b.x - p.x, goTo = x => Math.abs(x - p.x) > 9 ? to(x - p.x) : {}; if (b.state === 'intro' || b.ghost) return {};

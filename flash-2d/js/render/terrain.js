@@ -112,7 +112,7 @@ export function scatterProps(level, assets, lists) {
     // low growth in between
     if (lists.small) for (let x = x0 - 14 + rnd() * 40; x < x1 + 10; x += 34 + rnd() * 90) { const y = r.yAt(x), n = pick(burnt(x) ? lists.burnt.small : lists[q.style + 'small'] ?? lists.small), s = Math.abs((r.yAt(x + 6) ?? y) - (r.yAt(x - 6) ?? y)) / 12; if (y !== null && n && s < 0.3) out.push({ name: n, x, y, flip: rnd() < 0.5, ph: rnd() * 9, front: rnd() < 0.3 }); }
   }
-  for (const t of level.things) if (t.type === 'prop') out.push({ name: t.o.n, x: t.x, y: t.y - 2, ph: 0, flip: !!t.o.flip });
+  for (const t of level.things) if (t.type === 'prop') out.push({ name: t.o.n, x: t.x, y: t.o.roof ? (level.cave.above(t.x, t.y - 30) ?? t.y) - 3 : t.y - 2, ph: 0, flip: !!t.o.flip, front: t.o.front, hang: t.o.hang });
   if (level.cave) caveProps(level, lists, rnd, pick, busy, out);
   for (const i of level.interiors) for (let x = i.x + 40 + rnd() * 60; x < i.x + i.w - 30; x += 90 + rnd() * 160) { const n = pick(lists.hang); if (n) out.push({ name: n, x, y: i.y + (i.h < 400 ? 62 : 0), hang: true, ph: rnd() * 9 }); }
   // creepers trailing from the vines
@@ -124,5 +124,5 @@ export function scatterProps(level, assets, lists) {
 /** What hangs from the roof of a cave, and drops of poison falling from it. All of it is part of the rock: only loose stalactites fall. */
 function caveProps(level, lists, rnd, pick, busy, out) {
   const loose = level.things.filter(t => ['stal', 'pillar', 'steam'].includes(t.type));
-  for (const c of level.cave.ceils) for (let x = c.x0 + c.cl + 14 + rnd() * 30; x < c.x1 - c.cr - 12; x += 26 + rnd() * 74) { if (loose.some(t => Math.abs(t.x - x) < (t.type === 'pillar' ? 58 : 34) && Math.abs(t.y - c.y) < 80)) continue; const high = (level.cave.below(x, c.y + 4) ?? c.y) - c.y, n = pick(high > 230 ? lists.roof : lists.rooflow); if (n) out.push({ name: n, x: Math.round(x), y: c.y - 4, hang: true, ph: rnd() * 9, flip: rnd() < 0.5 }); }
+  for (const c of level.cave.ceils) if (c.y > -800) for (let x = c.x0 + c.cl + 14 + rnd() * 30; x < c.x1 - c.cr - 12; x += 26 + rnd() * 74) { if (loose.some(t => Math.abs(t.x - x) < (t.type === 'pillar' ? 58 : 34) && Math.abs(t.y - c.y) < 80)) continue; const high = (level.cave.below(x, c.y + 4) ?? c.y) - c.y, n = pick(high > 230 ? lists.roof : lists.rooflow); if (n) out.push({ name: n, x: Math.round(x), y: c.y - 4, hang: true, ph: rnd() * 9, flip: rnd() < 0.5 }); }
 }

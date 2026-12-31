@@ -1,7 +1,7 @@
 // Zeatoe's drones. x, y is the centre of the body; hw, hh are half the hit box.
 const sign = v => v < 0 ? -1 : 1;
 
-class Enemy {
+export class Enemy {
   constructor(x, y, o, hw, hh, hp, score) { Object.assign(this, { x, y, x0: x, y0: y, o, hw, hh, hp, score, face: -1, t: Math.floor((o.phase ?? 0) * 60), dead: false, hidden: false, flash: 0, anim: '', animT: 0, vx: 0, vy: 0 }); }
   play(a) { if (a !== this.anim) { this.anim = a; this.animT = 0; } }
   /** Standing on the ground: follow the surface under it. */

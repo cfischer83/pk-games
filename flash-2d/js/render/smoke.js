@@ -6,6 +6,7 @@ const RAMPS = {                        // shadow to light; `glow` is the fire sh
   lit: { tone: ['102', '212', '323', '434', '545'], glow: ['400', '610', '730'] },
   pale: { tone: ['212', '323', '434', '545', '656'], glow: ['323', '433'] },
   fire: { tone: ['500', '610', '730', '750', '763', '776'], glow: null },
+  mist: { tone: ['445', '556', '667', '777', '777'], glow: ['445'] }, haze: { tone: ['334', '445', '556', '667'], glow: ['334'] },
 };
 for (const r of Object.values(RAMPS)) { r.tone = r.tone.map(hex); r.glow = r.glow?.map(hex); }
 const SIZES = [7, 12, 19, 28, 40, 54];
@@ -27,8 +28,9 @@ function billow(kind, R, seed) {
 }
 
 export class Smoke {
-  constructor() { this.set = {}; for (const k in RAMPS) this.set[k] = SIZES.map((R, i) => [0, 1, 2, 3].map(s => billow(k, R, s * 7 + i * 3 + 1)));
-    const g = document.createElement('canvas').getContext('2d'); for (const dir of ['up', 'down', 'right']) this.deep(g, dir, 200, 8, 8, 0, 0);   // paint the big sheets now, not when the cloud turns up
+  /** steam: what rises here is steam, not smoke and fire. */
+  constructor(steam = false) { this.steamy = steam; this.set = {}; for (const k in RAMPS) if (/^(mist|haze)$/.test(k) === steam) this.set[k] = SIZES.map((R, i) => [0, 1, 2, 3].map(s => billow(k, R, s * 7 + i * 3 + 1)));
+    if (steam) return; const g = document.createElement('canvas').getContext('2d'); for (const dir of ['up', 'down', 'right']) this.deep(g, dir, 200, 8, 8, 0, 0);   // paint the big sheets now, not when the cloud turns up
   }
   /** The inside of the cloud, far behind the front: two sheets of billows made once, sliding slowly over each other. */
   deep(g, dir, F, W, H, base, t) {
@@ -46,8 +48,8 @@ export class Smoke {
   }
   ball(g, kind, r, v, x, y) { let i = 0; while (i < SIZES.length - 1 && (SIZES[i] + SIZES[i + 1]) / 2 < r) i++; const im = this.set[kind][i][v & 3]; g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); }
   /** c: a Chase. Its front is where it starts to burn; what is drawn ahead of that is loose smoke. */
-  draw(g, cam, W, H, c, t, assets) {
-    if (!c.on || c.power <= 0) return; const down = c.dir === 'down', up = c.dir !== 'right', k = down ? 1 : -1, off = (1 - c.power) * 170, F = (up ? c.front - cam.y : c.front - cam.x) + (c.dir === 'up' ? off : -off);      // up: it lies along the picture; k: which way is out of it
+  draw(g, cam, W, H, c, t, assets, rock) {
+    if (!c.on || c.power <= 0) return; if (c.kind === 'steam') { this.steam(g, cam, W, H, c, t, rock); return; } const down = c.dir === 'down', up = c.dir !== 'right', k = down ? 1 : -1, off = (1 - c.power) * 170, F = (up ? c.front - cam.y : c.front - cam.x) + (c.dir === 'up' ? off : -off);      // up: it lies along the picture; k: which way is out of it
     const reach = c.dir === 'up' ? H - F : F; if (reach < -100) return;                 // still out of sight
     const len = up ? W : H, base = up ? cam.x : cam.y, place = (along, out) => up ? [along - cam.x, F + k * out] : [F + out, along - cam.y], o = { len, base, place, t, up };
     // the light it throws ahead of itself
@@ -65,6 +67,20 @@ export class Smoke {
     this.churn(g, 'dark', { ...o, step: 74, out: -22, r: 28, rate: 0.36, seed: 16, gaps: 0.35 });
     // sparks
     for (let i = 0; i < 26; i++) { const q = frac(t * (0.5 + h1(i, 7) * 0.5) + h1(i)), [x, y] = place(base + h1(i, 2) * len + Math.sin(t * 3 + i) * 8, q * 130 - 16); g.fillStyle = q < 0.4 ? '#ffff91' : q < 0.75 ? '#ff9124' : '#b62400'; g.fillRect(Math.round(x), Math.round(y), q < 0.6 ? 2 : 1, q < 0.6 ? 2 : 1); }
+  }
+  /** Steam filling a cave from below: white billows heaving up through the rooms, never over the rock. */
+  steam(g, cam, W, H, c, t, rock) {
+    const off = (1 - c.power) * 190, F = c.front - cam.y + off; if (F > H + 130) return; const base = cam.x, len = W, place = (along, out) => [along - cam.x, F - out], o = { len, base, place, t, up: true };
+    const out = g, q = this.sheet ||= document.createElement('canvas'); if (q.width !== W || q.height !== H) { q.width = W; q.height = H; } g = q.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+    // the damp glow it pushes ahead of itself
+    { const G = g.createLinearGradient(0, F, 0, F - 190); for (let i = 0; i <= 6; i++) G.addColorStop(i / 6, `rgba(214,232,255,${(0.30 * c.power * (1 - i / 6) ** 1.6).toFixed(3)})`); g.fillStyle = G; g.fillRect(0, F - 190, W, 260); }
+    this.row(g, 'haze', { ...o, step: 46, rate: 0.36, from: -10, to: 96, r0: 20, r1: 4, seed: 1 }); this.row(g, 'mist', { ...o, step: 58, rate: 0.30, from: -20, to: 60, r0: 26, r1: 8, seed: 2 });
+    g.fillStyle = '#9191b6'; g.fillRect(0, F + 34, W, H + 200);
+    for (const [kind, step, out, r, rate, seed, gaps] of [['haze', 62, -190, 54, 0.10, 21, 0], ['mist', 70, -168, 48, 0.12, 22, 0.25], ['haze', 58, -124, 54, 0.13, 23, 0], ['mist', 66, -100, 46, 0.15, 24, 0.2], ['haze', 52, -66, 54, 0.17, 12, 0], ['mist', 44, -40, 42, 0.24, 14, 0.1], ['haze', 58, -26, 34, 0.26, 15, 0.35], ['mist', 50, -12, 28, 0.32, 16, 0.25]]) this.churn(g, kind, { ...o, step, out, r, rate, seed, gaps });
+    // drops thrown up and lost again
+    for (let i = 0; i < 22; i++) { const q = frac(t * (0.45 + h1(i, 7) * 0.45) + h1(i)), [x, y] = place(base + h1(i, 2) * len + Math.sin(t * 2.4 + i) * 7, q * 120 - 10); g.fillStyle = q < 0.5 ? '#ffffff' : '#b6daff'; g.fillRect(Math.round(x), Math.round(y), q < 0.5 ? 2 : 1, q < 0.5 ? 2 : 1); }
+    // rock and ledges stay in front of it
+    g.globalCompositeOperation = 'destination-out'; rock?.(g); out.drawImage(q, 0, 0);
   }
   /** The shockwave from the crash, rolling out of the distance towards the lens. Called between the layers of the backdrop:
    *  layer 0 lies behind the far woods, 1 behind the near ones, 2 in front of them. `at`: where the pyramid struck, on screen.

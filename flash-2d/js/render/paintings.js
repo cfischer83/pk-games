@@ -1,6 +1,8 @@
 // The painted scenes shared by the story and the title screen: which pictures they use, and The Tower on fire.
 export const DIR = 'img/story2/';
 export const DAY = ['day_sky', 'day_far', 'day_mid', 'day_near', 'tower_day'], RUIN = ['ruin_sky', 'ruin_clouds', 'ruin_far', 'ruin_mid', 'ruin_near', 'tower_ruin'], SKY = ['map_robo', 'map_robo_lights'];
+/** The city whole, as it stands behind the title once the past has been put right. */
+export const WHOLE = ['fine_sky', 'fine_clouds', 'fine_far', 'fine_mid', 'fine_near', 'tower_day'];
 // middle of the deck and its width, in the paintings' own pixels
 const DECK = { tower_day: [550, 1010, 690], tower_ruin: [551, 760, 690] };
 export async function loadEnv(f) { try { f.env = await (await fetch(DIR + 'env.json')).json(); } catch { f.env = {}; } }
@@ -21,4 +23,10 @@ export function ruins(f, t, { cam = [0, 0], z = 1, tx = 60, ty = -108, ts = 0.62
   f.band(150, 420, [0.9, 0.24, 0.06, 0], [0.9, 0.24, 0.06, 0.34]); f.img('ruin_far', 0, 190, { d: 0.26, fog: [0.45, 0.14, 0.08, 0.22] }); burning(f, tx, ty, ts, { d: 0.36, fog: [0.42, 0.13, 0.08, 0.12] });
   f.smoke(-470, 330, 620, 520, { seed: 21, wind: 0.34, base: 0.12, top: 0.5, d: 0.45, a: 0.9, glow: 0.9, hue: [0.34, 0.28, 0.34, 1] }); f.fire(-470, 340, 170, 170, { seed: 31, d: 0.45, speed: 1.5 }); f.smoke(500, 350, 560, 470, { seed: 44, wind: 0.36, base: 0.12, top: 0.5, d: 0.5, a: 0.9, glow: 0.9, hue: [0.30, 0.25, 0.31, 1] }); f.fire(500, 350, 130, 130, { seed: 37, d: 0.5, speed: 1.6 }); f.img('ruin_mid', 0, 214, { d: 0.5, fog: [0.3, 0.09, 0.07, 0.1] });
   if (near) f.img('ruin_near', 0, 268, { d: 0.95 }); f.embers({ drift: 46, a: 0.9 });
+}
+/** The same view as ruins(), layer for layer, on a fine day: nothing burns, no Robo Planet, The Tower whole. */
+export function whole(f, t, { cam = [0, 0], z = 1, tx = 60, ty = -108, ts = 0.62, near = true } = {}) {
+  f.cam = { x: cam[0], y: cam[1], z }; f.img('fine_sky', 0, -30, { d: 0.12, s: 1 }); f.glow(20, -300, 620, [1, 0.97, 0.82], 0.5, { d: 0.12 }); f.img('fine_clouds', Math.sin(t * 0.012) * 70, -30, { d: 0.14, s: 1 }); f.rays(0.52, -0.06, [1, 0.96, 0.78], 0.16);
+  f.img('fine_far', 0, 190, { d: 0.26 }); tower(f, 'tower_day', tx, ty, ts, { d: 0.36, fog: [0.72, 0.88, 1, 0.12] }); f.img('fine_mid', 0, 214, { d: 0.5 });
+  if (near) f.img('fine_near', 0, 268, { d: 0.95 });
 }

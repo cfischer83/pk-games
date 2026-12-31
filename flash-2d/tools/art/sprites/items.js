@@ -193,9 +193,6 @@ function crate() {
 }
 
 // ---------------------------------------------------------------- HUD
-function hudLife(head) {
-  const b = new Bmp(head.w + 2, head.h + 2); b.blit(head, 1, 1); b.outline(OL); return [b, (b.w / 2) | 0, b.h - 1];
-}
 function hudWizard() {
   const P = { K: OL, a: CLOAK[1], b: CLOAK[2], c: CLOAK[3], d: CLOAK[4], e: CLOAK[5], B: '#000000', v: md('102'), y: md('277'), w: '#ffffff' };
   return [Bmp.map([
@@ -229,9 +226,7 @@ function bossbar(back) {
   return [b, 0, 0];
 }
 
-export async function build({ loadImage }) {
-  const src = Bmp.from(await loadImage('img/flash-sprite.png'));
-  const head = src.crop(27, 34, 27, 22).snapMD(); head.each((x, y, c) => (y > 18 && x > 23) || (y > 19 && x < 4) ? 0 : undefined);
+export async function build() {
   const sh = new Sheet('objects', 512); sh.scale = 4; sh.maxW = 300;
   const bolts = boltFrames();
   sh.add('bolt.spin', bolts, { fps: 12 });
@@ -253,7 +248,6 @@ export async function build({ loadImage }) {
   const he = bolts[0][0].clone(); he.each((x, y, c) => { if (!c) return; return c === YEL[0] ? OL : md('112'); }); { const s = he.clone(); he.each((x, y, c) => { if (c !== md('112')) return; if (s.get(x - 1, y) === OL || s.get(x, y - 1) === OL) return md('223'); }); }
   sh.add('hud.bolt', [[hb, 9, 11]], { fps: 1 });
   sh.add('hud.bolt_empty', [[he, 9, 11]], { fps: 1 });
-  sh.add('hud.life', [hudLife(head)], { fps: 1 });
   sh.add('hud.wizard', [hudWizard()], { fps: 1 });
   sh.add('hud.bossbar', [bossbar(false)], { fps: 1, trim: false });
   sh.add('hud.bossbar_back', [bossbar(true)], { fps: 1, trim: false });

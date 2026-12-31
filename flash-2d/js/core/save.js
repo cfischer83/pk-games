@@ -23,7 +23,9 @@ export class Save {
     this.settings.pad = { ...clone(DEFAULT_PAD), ...d.settings?.pad };
     this.progress = { unlocked: 0, seenStory: false, best: {}, ...d.progress };
   }
-  write() { try { localStorage.setItem(KEY, JSON.stringify({ settings: this.settings, progress: this.progress })); } catch { /* private mode */ } }
+  /** Dev mode: every level is open, and what is played now leaves the real progress alone. */
+  sandbox() { this.kept = this.progress; this.progress = { ...clone(this.progress), unlocked: 99, seenStory: true }; }
+  write() { try { localStorage.setItem(KEY, JSON.stringify({ settings: this.settings, progress: this.kept ?? this.progress })); } catch { /* private mode */ } }
   resetControls() { this.settings.keys = clone(DEFAULT_KEYS); this.settings.pad = clone(DEFAULT_PAD); this.write(); }
   finishLevel(index, id, time, score) {
     const b = this.progress.best[id] || {};

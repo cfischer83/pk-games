@@ -1,7 +1,8 @@
 // Rebuilds every sprite sheet + img/sprites/atlas.json.
 //   npx electron tools/canvas.mjs tools/art/sprites/build.js [contactDir] [only,groups]
 import { Bmp } from './lib.js';
-const GROUPS = ['flash', 'terrain', 'items', 'font', 'drones', 'wizard', 'fx', 'props', 'mountain', 'cavern', 'team', 'demon'];
+// Flash, Zean, Foxina and Keenara are not made here: they come from the sprite kits (npm run heroes). flash.js and team.js drew their first versions.
+const GROUPS = ['terrain', 'items', 'font', 'drones', 'wizard', 'fx', 'props', 'mountain', 'cavern', 'demon', 'coast', 'city', 'rush'];
 const OUT = 'img/sprites';
 export default async (ctx) => {
   const { save, log, fs, path, args } = ctx; const contactDir = args[0]; const only = args[1] ? args[1].split(',') : null;
@@ -28,7 +29,7 @@ export default async (ctx) => {
   if (only && fs.existsSync(atlasPath)) { const now = JSON.parse(fs.readFileSync(atlasPath, 'utf8')); for (const k of Object.keys(now.anims)) if (made.sheets.has(now.anims[k].img)) delete now.anims[k]; for (const [k, v] of Object.entries(atlas.anims)) if (made.sheets.has(v.img)) now.anims[k] = v;
     for (const k of made.sheets) now.images[k] = atlas.images[k]; for (const k of made.keys) now[k] = atlas[k]; atlas = now; }
   // points the engine may want (relative to the frame anchor, sprite facing right)
-  atlas.meta = { palette: 'Mega Drive channel levels 0,36,72,109,145,182,218,255', flashMuzzle: [25, -2], flashMuzzleCrouch: [25, 12], sentryMuzzle: [22, -23], groundBelowFlashAnchor: 20 };
+  atlas.meta = { palette: 'Mega Drive channel levels 0,36,72,109,145,182,218,255', sentryMuzzle: [22, -23], groundBelowFlashAnchor: 20 };
   // compact but readable json: one anim per line
   const lines = Object.entries(atlas.anims).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
   let out = `{\n  "images": ${JSON.stringify(atlas.images)},\n`;

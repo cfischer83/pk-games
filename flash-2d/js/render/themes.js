@@ -2,6 +2,8 @@
 import { Backdrop } from './background.js';
 import { MountainBackdrop } from './mountain.js';
 import { CavernBackdrop } from './cavern.js';
+import { CoastBackdrop } from './coast.js';
+import { Skyline } from './skyline.js';
 
 const INK = '#0a0713';
 
@@ -24,6 +26,22 @@ const city = {
     else if (h < 0.7) { g.fillRect(x, 60, 7, 164); g.fillRect(x, 60, 74, 6); g.fillRect(x + 60, 60, 16, 12); g.fillRect(x + 7, 96, 26, 4); }
     else { g.fillRect(x - 40, 0, 210, 9); g.fillRect(x, 0, 8, 34); g.fillRect(x + 96, 0, 6, 52); }
   },
+};
+
+// ---- level 5: the same city fifty years earlier, whole and at its best
+const light = {
+  ...city,
+  async load(assets) { this.back = new Skyline(); const names = ['deck', 'deck2', 'fill', 'fill2', 'rail', 'side', 'under', 'interior', 'facade']; const [, t] = await Promise.all([this.back.load(assets), assets.textures(Object.fromEntries(names.map(n => [n, 'n_' + n])))]); const tex = { ...assets.tex }; for (const k in t) if (t[k]) tex[k] = t[k]; return tex; },
+  props: {
+    gap: [70, 130, 120, 240],
+    deck: ['n.lamp', 'n.tree', 'n.bench', 'n.fountain', 'n.cypress', 'n.kiosk', 'n.statue', 'n.hedge', 'n.lamp2', 'n.umbrella', 'n.parked', 'n.flag', 'n.planter', 'n.tree', 'n.board', 'n.pillar', 'n.parked2'],
+    deck2: ['n.lamp', 'n.board', 'n.sign', 'n.antenna', 'n.planter', 'n.lamp', 'n.flag', 'n.pillar', 'n.cypress', 'n.lamp2'],
+    small: ['n.flowers', 'n.grass', 'n.bollard', 'n.flowers2', 'n.grass'], deck2small: ['n.bollard'],
+    hang: ['n.banner_hang', 'n.lantern_hang', 'n.plant_hang'],
+  },
+  smash: ['#ffffff', '#dadaff', '#91b6da', '#ffda91'],
+  motes: () => 0,
+  near: null,      // nothing dark in front of the lens: it is a bright place
 };
 
 const mountain = {
@@ -74,4 +92,36 @@ const cavern = {
   motes: () => 0.35,
   front(g, W) { if (this.seen) this.back.front?.(g, W, this.seen); },
 };
-export const THEMES = { city, mountain, cavern };
+
+// ---- level 4: the cavern fifty years earlier, and the green coast outside it, in one picture. The mouth is where one gives way to the other
+const rough = k => { const v = Math.sin(k * 91.7 + 3.3) * 43758.5; return v - Math.floor(v); }, jagged = y => Math.round(Math.sin(y * 0.041 + 1) * 7 + Math.sin(y * 0.13) * 3 + rough(Math.floor(y / 7)) * 5 + rough(y / 2 | 0) * 2);
+const ascent = {
+  ...cavern,
+  async load(assets, def) { const tex = await cavern.load.call(this, assets, def); this.assets = assets; this.coast = new CoastBackdrop(); const [, g] = await Promise.all([this.coast.load(assets), assets.textures({ deck4: 'g_deck', fill4: 'g_fill', side4: 'g_side' })]); return { ...tex, ...g }; },
+  /** From the depths up: the light changes the other way round. By the portal its glow still lies on the walls. */
+  view(s) { const v = cavern.view.call(this, s), w = s.world, p = w.player, H = w.level.hall, m = Math.max(0, Math.min(1, 1 - this.prog / w.level.path.len / 0.9)); this.up = this.up === undefined || this.upw !== w ? m : this.up + Math.max(-0.004, Math.min(0.004, m - this.up)); this.upw = w; return { ...v, mood: this.up, boss: p.x > H.x0 && p.y > 2700, glow: Math.max(0, Math.min(0.85, 0.85 - (H.x1 - p.x) / 900)) }; },
+  /** Warm light reaching in from the mouth at X, strongest there. */
+  daylight(g, W, X, a) { if (a <= 0.01) return; const x0 = Math.max(0, X), G = g.createLinearGradient(x0, 0, x0 + W * 0.8, 70); for (let i = 0; i <= 8; i++) G.addColorStop(i / 8, `rgba(255,228,150,${(a * (1 - i / 8) ** 1.7).toFixed(3)})`); g.fillStyle = G; g.fillRect(x0, 0, W - x0, 224); },
+  /** Where the mouth is on the screen, from its middle of the picture outwards. */
+  mouth(s) { return Math.round((s.world.level.mouth - s.view.x) * s.view.zoom); },
+  sky(g, W, s) {
+    const X = this.mouth(s); this.seen = X > W + 30 ? null : this.view(s); this.out = X > -20;
+    if (this.out) this.coast.draw(g, W, { ...s, along: 1, alt: 0, camX: s.camX });
+    if (!this.seen) return; if (!this.out) { this.back.draw(g, W, this.seen); this.daylight(g, W, X, 0.5 * Math.max(0, 1 + X / 900) * (s.camY < 420 ? 1 : 0)); return; }
+    // the cave's back wall ends in a broken edge, with daylight lying on it
+    g.save(); g.beginPath(); g.moveTo(W + 2, 0); g.lineTo(X + jagged(0), 0); for (let y = 0; y <= 224; y += 2) { g.lineTo(X + jagged(y), y); g.lineTo(X + jagged(y), y + 2); } g.lineTo(W + 2, 224); g.closePath(); g.clip(); this.back.draw(g, W, this.seen);
+this.daylight(g, W, X, 0.5); g.restore();
+    for (let y = 0; y < 224; y += 2) { const x = X + jagged(y); g.fillStyle = '#240012'; g.fillRect(x - 1, y, 2, 2); g.fillStyle = '#ffda91'; g.fillRect(x + 1, y, 1, 2); g.fillStyle = '#b6486d'; g.fillRect(x + 2, y, 2, 2); g.fillStyle = '#6d2448'; g.fillRect(x + 4, y, 3 + rough(y) * 3 | 0, 2); }
+  },
+  names: cavern.names,
+  props: { ...cavern.props, deck4: ['g.palm', 'g.bush_flower', 'g.tree_round', 'g.rock_big', 'g.palm', 'g.bush', 'g.driftwood', 'g.fern', 'g.palm_small'], deck4small: ['g.grass', 'g.flowers', 'g.grass', 'g.shell', 'g.flowers2', 'g.grass', 'g.reeds', 'g.rock_small'] },
+  motes: w => w.player.x < w.level.mouth ? 0 : 0.35,
+  front(g, W, s) {
+    if (this.seen) this.back.front?.(g, W, this.seen); const X = this.mouth(s), t = s.t, far = Math.max(0, 1 - Math.max(0, X * -1) / 760);
+    // daylight falls in from the left: a glow that can be seen from the last shaft on, and slow beams near the mouth
+    if (X < W && far > 0 && s.camY < 360) this.daylight(g, W, X, 0.13 * far * Math.max(0, Math.min(1, (360 - s.camY) / 160)) * (1 + 0.1 * Math.sin(t * 0.7)));
+    // butterflies over the grass
+    if (this.out && this.assets.has('g.butterfly')) for (let i = 0; i < 7; i++) { const bx = 190 + i * 212 + Math.sin(t * 0.33 + i * 2.1) * 46 + Math.sin(t * 1.7 + i) * 7, by = (s.world.terrain.floorBelow(bx, -200, 600)?.y ?? 90) - 26 - 16 * Math.abs(Math.sin(t * 0.9 + i * 1.3)) + Math.sin(t * 4.3 + i) * 2, x = (bx - s.view.x) * s.view.zoom, y = (by - s.view.y) * s.view.zoom; if (x > -20 && x < W + 20) this.assets.draw(g, 'g.butterfly', t * 9 + i * 3, x, y, { flip: Math.cos(t * 0.33 + i * 2.1) < 0 }); }
+  },
+};
+export const THEMES = { city, mountain, cavern, ascent, light };

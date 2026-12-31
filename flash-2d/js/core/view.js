@@ -1,6 +1,7 @@
 // Two stacked canvases: `pixels` is the low-res game picture (224 rows, width follows the screen shape),
 // `ui` is drawn at full device resolution in units where the screen is always 720 high.
 export const PIX_H = 224, UI_H = 720;
+export const FINE = 4;      // real pixels per game pixel: two for every pixel of the characters' sheets, and room to pull back smoothly
 const MIN_W = 320, MAX_W = 480;
 
 export class View {
@@ -22,8 +23,8 @@ export class View {
     const cw = Math.round(this.w * scale), ch = Math.round(PIX_H * scale);
     const left = Math.round((W - cw) / 2), top = Math.round((H - ch) / 2);
     for (const c of [this.pix, this.film, this.uiCanvas]) Object.assign(c.style, { width: cw + 'px', height: ch + 'px', left: left + 'px', top: top + 'px' });
-    // Three real pixels per game pixel, so the picture can pull back smoothly at speed
-    this.pix.width = this.w * 3; this.pix.height = PIX_H * 3; this.px.setTransform(3, 0, 0, 3, 0, 0);
+    this.pix.width = this.w * FINE; this.pix.height = PIX_H * FINE; this.px.setTransform(FINE, 0, 0, FINE, 0, 0);
+    this.pix.style.imageRendering = ch * dpr < this.pix.height ? 'auto' : '';      // a small window: blend rather than drop rows
     this.uiCanvas.width = Math.round(cw * dpr); this.uiCanvas.height = Math.round(ch * dpr);
     this.uiScale = this.uiCanvas.height / UI_H;
     this.uiW = this.uiCanvas.width / this.uiScale;

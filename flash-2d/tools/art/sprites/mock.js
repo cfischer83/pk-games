@@ -5,7 +5,7 @@ export default async ({ loadImage, save, canvas, args, fs }) => {
   for (const [k, f] of Object.entries(atlas.images)) imgs[k] = await loadImage('img/sprites/' + f);
   const tex = {}; for (const [k, t] of Object.entries(atlas.terrain)) tex[k] = await loadImage('img/sprites/' + t.file);
   const S = 3, VW = 400, VH = 224, c = canvas(VW * S, VH * S * 2), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const spr = (name, f, x, y, flip = false, oy = 0) => { const a = atlas.anims[name]; if (!a) throw new Error('no anim ' + name); const [sx, sy, w, h, ax, ay] = a.frames[f % a.frames.length];
+  const spr = (name, f, x, y, flip = false, oy = 0) => { const a = atlas.anims[name]; if (!a) return; const [sx, sy, w, h, ax, ay] = a.frames[f % a.frames.length];
     g.save(); g.translate(x * S, (y + oy) * S); if (flip) g.scale(-1, 1); g.drawImage(imgs[a.img], sx, sy, w, h, -ax * S, -ay * S, w * S, h * S); g.restore(); };
   const tile = (im, x, y, w, h, oy = 0) => { g.save(); g.beginPath(); g.rect(x * S, (y + oy) * S, w * S, h * S); g.clip(); for (let j = y; j < y + h; j += im.height) for (let i = x - (x % im.width); i < x + w; i += im.width) g.drawImage(im, i * S, (j + oy) * S, im.width * S, im.height * S); g.restore(); };
   const text = (f, s, x, y, oy = 0) => { for (const ch of s) { const q = f.glyphs[ch] || f.glyphs['?']; g.drawImage(imgs[f.img], q[0], q[1], q[2], f.h, x * S, (y + oy) * S, q[2] * S, f.h * S); x += q[2] - (f.overlap || 0); } };

@@ -48,6 +48,6 @@ export class List {
       if (m.slider) { const a = this.x + 20, b = R - 70, v = m.slider(); c.fillStyle = C.ink; c.fillRect(a - 3, y - 18, b - a + 6, 14); c.fillStyle = '#3a3558'; c.fillRect(a, y - 15, b - a, 8); c.fillStyle = on ? C.yellow : C.blue; c.fillRect(a, y - 15, (b - a) * v, 8); c.beginPath(); c.arc(a + (b - a) * v, y - 11, 11, 0, 7); c.fill(); drawText(c, String(Math.round(v * 100)), R - 4, y, { ...o, align: 'right', size: this.size * 0.8 }); }
       else { let v = m.value(); if (m.fixed) { drawText(c, m.fixed, this.x + 40, y, { ...o, size: this.size * 0.9, align: 'center', color: '#6f6790' }); } if (m.left && on) v = '← ' + v + ' →'; let s = this.size * 0.9; const w = measureText(v, { size: s }), room = this.width - measureText(m.label, { size: this.size, weight: 2 }) - 40; if (w > room) s *= room / w; drawText(c, v, R - 8, y, { ...o, size: s, align: 'right', color: on ? C.yellow : C.blue }); }
     });
-    const n = this.items[this.sel]?.note; if (n) drawText(c, typeof n === 'function' ? n() : n, this.x, this.row(this.items.length - 1) + this.step * 0.95, { size: 21, color: C.dim, align: 'center', outline: C.ink, outlineWidth: 4 });
+    const n = this.items[this.sel]?.note; if (n) drawText(c, typeof n === 'function' ? n() : n, this.x, this.row(this.items.length - 1) + this.step * 0.95, { size: 21, color: this.noteColor ?? C.dim, align: 'center', outline: C.ink, outlineWidth: 4 });
   }
 }

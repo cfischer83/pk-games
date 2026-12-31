@@ -29,8 +29,9 @@ function createWindow() {
   win.on('leave-full-screen', () => { win.changing = false; win.webContents.send('fullscreen', false); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://game/')) e.preventDefault(); });
-  // `npm start -- --level 2` goes straight to a level, `npm start -- --scene portal` to a cut scene (story, portal), for trying things out
-  const after = name => { const n = process.argv.indexOf(name); return n < 0 ? '' : process.argv[n + 1] ?? ''; }, level = Number(after('--level')), scene = after('--scene');
+  // `npm run dev` starts anywhere (see tools/dev.mjs). `npm start -- --level 2` and `npm start -- --scene portal` do the same for one level or cut scene
+  const after = name => { const n = process.argv.indexOf(name); return n < 0 ? '' : process.argv[n + 1] ?? ''; }, level = Number(after('--level')), scene = after('--scene'), dev = process.argv.includes('--dev'), at = after('--start'), spot = after('--checkpoint');
+  if (dev) { win.loadURL(`${HOME}?dev=1&scene=${{ story: 'newGame', portal: 'portal', level: 'level' }[at] ?? 'start'}${at === 'title4' ? '&fine=1' : ''}${at === 'level' ? `&level=${level - 1}` : ''}${/^\w+$/.test(spot) ? `&checkpoint=${spot}` : ''}`); return; }
   win.loadURL(level > 0 ? `${HOME}?scene=level&level=${level - 1}` : ['story', 'portal'].includes(scene) ? `${HOME}?scene=${scene}` : HOME);
 }
 

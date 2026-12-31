@@ -24,7 +24,7 @@ class Game {
   }
   onFullscreen(on) { this.full = on; clearTimeout(this.fsBusy); this.fsBusy = 0; this.input.release(); }
   /** Change scene with a short fade through black. `make` returns the new scene. */
-  go(make, speed = 0.07) { if (this.next) return; this.next = make; this.fadeDir = speed; }
+  go(make, speed = 0.07, color = '#000') { if (this.next) return; this.next = make; this.fadeDir = speed; this.fadeC = color; }
   async swap() {
     const make = this.next; this.busy = true;
     this.scene?.exit?.();
@@ -36,14 +36,14 @@ class Game {
   step() {
     this.input.sample();
     if (this.fadeDir > 0) { this.fade = Math.min(1, this.fade + this.fadeDir); if (this.fade >= 1 && this.next && !this.busy) this.swap(); }
-    else if (this.fadeDir < 0) { this.fade = Math.max(0, this.fade + this.fadeDir); if (this.fade <= 0) this.fadeDir = 0; }
+    else if (this.fadeDir < 0) { this.fade = Math.max(0, this.fade + this.fadeDir); if (this.fade <= 0) { this.fadeDir = 0; this.fadeC = '#000'; } }
     if (this.scene && !this.next) this.scene.step(1 / 60);
     this.input.endFrame(); this.frame++;
   }
   draw() {
     if (this.scene && !this.busy) this.scene.draw(this.view);   // while busy, the old scene has already let go of its pictures
     if (this.fade > 0) {
-      const c = this.view.ui; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = this.fade; c.fillStyle = '#000';
+      const c = this.view.ui; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = this.fade; c.fillStyle = this.fadeC ?? '#000';
       c.fillRect(0, 0, this.view.uiCanvas.width, this.view.uiCanvas.height); c.restore();
     }
   }
@@ -66,6 +66,7 @@ class Game {
 
 const q = new URLSearchParams(location.search);
 const game = window.game = new Game();
+if (q.has('dev')) game.save.sandbox();
 await game.audio.load();
 document.getElementById('boot').remove();
 const first = SCENES[q.get('scene')] || SCENES.start;

@@ -257,6 +257,22 @@ export async function build({ log }) {
     demon({ lean: 3, dy: -1, hd: { tilt: 6, dy: 2, mouth: 2 }, ...both({ a: -46, b: 70, fan: 30, k: 1.05 }), ...flex, gn: { at: [39, -21], a: -58 }, tent: { t: 0.45, spread: 1.2 } }),
     demon({ lean: 2, dy: -1, hd: { tilt: 3, dy: 2, mouth: 2, dx: 1 }, ...both({ a: -50, b: 73, fan: 29, k: 1.04 }), ...flex, gn: { at: [39, -22], a: -60 }, tent: { t: 0.7, spread: 1.15 } }),
   ].map(q => F(q.b)), { fps: 8, loop: false });
+  // level 4, fifty years earlier. On guard: hanging quite still, wings round him like a cloak, the cannon upright in his fist
+  const watch = { gn: { at: [27, 4], a: -86, gf: 0 }, armL: { e: [-29, 6], w: [-22, 20] }, armR: { e: [31, 5], w: [25, 14] } };
+  sh.add('demon.guard', [[34, 0, 0], [31, 0, 1], [28, 1, 2], [31, 1, 1]].map(([a, dy, br], i) => F(demon({ breath: br, ...watch, hd: { tilt: 0, dy: dy * 0.5, eyes: 'narrow' }, ...both({ a, b: 68, fan: 16, k: 0.86 }), tent: { t: i / 4, spread: 0.72, amp: 0.55 } }).b)), { fps: 4 });
+  // he sees who is there, and what is on him: the head comes up, the wings lift a little
+  sh.add('demon.notice', [
+    demon({ ...watch, hd: { tilt: -6, dy: -1, eyes: 'glare' }, ...both({ a: 14, b: 74, fan: 20, k: 0.9 }), tent: { t: 0.1, spread: 0.85 } }),
+    demon({ lean: -3, dy: -1, ...watch, hd: { tilt: -8, dy: -1, eyes: 'glare' }, ...both({ a: -14, b: 78, fan: 24, k: 0.95 }), tent: { t: 0.3, spread: 0.95 } }),
+    demon({ lean: -2, dy: -1, ...watch, hd: { tilt: -4, dy: 0, eyes: 'glare' }, ...both({ a: -10, b: 80, fan: 23, k: 0.95 }), tent: { t: 0.5, spread: 0.95 } }),
+  ].map(q => F(q.b)), { fps: 6, loop: false });
+  // and he bows: fist to the chest, head down, wings folding forward
+  const vow = { armL: { e: [-27, 8], w: [-4, 3] }, gn: { at: [29, 8], a: -80, gf: 0 }, armR: { e: [31, 8], w: [27, 17] } };
+  sh.add('demon.bow', [
+    demon({ lean: 4, ...vow, hd: { tilt: 8, dy: 1, eyes: 'narrow' }, ...both({ a: 8, b: 76, fan: 20, k: 0.9 }), tent: { t: 0.6, spread: 0.85 } }),
+    demon({ lean: 10, dy: 1, ...vow, hd: { tilt: 14, dy: 4, eyes: 'narrow' }, ...both({ a: 24, b: 72, fan: 18, k: 0.88 }), tent: { t: 0.75, spread: 0.8 } }),
+    demon({ lean: 13, dy: 2, ...vow, hd: { tilt: 18, dy: 6, eyes: 'shut' }, ...both({ a: 32, b: 70, fan: 17, k: 0.87 }), tent: { t: 0.9, spread: 0.78 } }),
+  ].map(q => F(q.b)), { fps: 7, loop: false });
   // cannon levelled: the muzzle sits at MUZZLE from the anchor in both frames
   const aimArms = { armL: { e: [-27, 3] }, armR: { e: [31, 0] } };
   const aim = i => demon({ lean: 3, hd: { tilt: 3, dy: 1 }, gn: { abs: [8, 4], a: 0 }, ...aimArms, ...both({ a: [-26, -20][i], b: 96, fan: 20, k: 0.86 }), tent: { t: i / 2, spread: 0.9 } });

@@ -181,6 +181,8 @@ export class LevelBuilder {
   /** A parked pyramid under a track that crosses it. */
   pyramid(x, top, bottom, cut = top) { this.giants.push({ x, top, bottom, cut }); return this; }
   /** Open space in solid rock (cave levels). */
+  /** Where the picture shows more of what lies above. */
+  above(x0, y0, x1, y1, at = 170, zoom = 0.86) { this.views.push({ x0, y0, x1, y1, at, zoom }); return this; }
   /** Where the picture shows more of what lies below: Flash stands `at` pixels from the top, everything drawn at `zoom`. */
   below(x0, y0, x1, y1, at = 70, zoom = 0.85) { this.views.push({ x0, y0, x1, y1, at, zoom }); return this; }
   room(x0, y0, x1, y1) { this.rooms.push({ x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1) }); return this; }
@@ -214,7 +216,7 @@ export class LevelBuilder {
     for (const f of cave.floors) {
       let free = [[f.x0, f.x1]];
       for (const r of own) { const a = Math.max(f.x0, r.minX), b = Math.min(f.x1, r.maxX); if (b - a < 1) continue; const m = (a + b) / 2, y = r.yAt(m); if (y === null || Math.abs(y + r.deepAt(m) - f.y) > 3) continue; free = free.flatMap(([p, q]) => b <= p || a >= q ? [[p, q]] : [[p, a], [b, q]].filter(([u, v]) => v - u > 2)); }
-      for (const [a, b] of free) { const deep = this.strata?.some(z => a >= z.x0 && b <= z.x1 && f.y >= z.y0 && f.y <= z.y1), r = new Run(a, f.y, { fill: 'mass', auto: true, style: deep ? 'deck2' : 'deck' }); r.flat(b - a); r.finish(); r.deep = r.px.map(() => 0); this.runs.push(r); }
+      for (const [a, b] of free) { const deep = this.strata?.some(z => !z.kind && a >= z.x0 && b <= z.x1 && f.y >= z.y0 && f.y <= z.y1), r = new Run(a, f.y, { fill: 'mass', auto: true, style: deep ? 'deck2' : 'deck' }); r.flat(b - a); r.finish(); r.deep = r.px.map(() => 0); this.runs.push(r); }
     }
   }
 }

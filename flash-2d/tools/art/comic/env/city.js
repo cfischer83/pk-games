@@ -1,4 +1,5 @@
-// The three city strips, golden age and ruin.   npx electron tools/canvas.mjs tools/art/comic/env/city.js day|ruin far|mid|near [draft]
+// The three city strips, golden age and ruin.   npx electron tools/canvas.mjs tools/art/comic/env/city.js day|ruin|fine far|mid|near [draft]
+// fine: the very buildings of the ruin, whole, at noon under a clear sky (the title screen once the past has been put right).
 //   -> day_far, day_mid, day_near, ruin_far, ruin_mid, ruin_near   (transparent above the skyline, solid to the bottom edge)
 import { setup, done, mix, hex, css, clamp, lerp, sstep, rng, noise2, hash2, rule, poly, brush, grain, spatter, atop, vgrad, INK } from './kit.js';
 import { camera, plan, wreck, drawTown, box } from './town.js';
@@ -6,6 +7,8 @@ import { camera, plan, wreck, drawTown, box } from './town.js';
 export const DAY = { ruin: false, sun: [-0.9, 0.25], lit: ['#f4dcae', '#eebf8e', '#e2a384', '#d8c2c4', '#b4c0dc', '#ecc874', '#c996a4', '#f0d2b0'], glass: ['#5d86c4', '#4a9aa8', '#7a78c0'], hi: '#fff6d8', shadeTo: '#4a3878', black: '#151029', win: '#231944', amber: '#ffd887', reflC: '#fff2c0', top: '#e6bc94', rim: '#86b6ff', rimW: 1.1, dots: '#9ff2ff', domeC: ['#6582bc', '#7672ac', '#548c9e'], ink: INK, litWin: 0.09, reflect: 0.08, lw: 1.35 };
 export const DUSK = { ...DAY, lit: ['#5a4058', '#684654', '#4a4064', '#70504e', '#544a6c'], glass: ['#3a4a78', '#34586a'], hi: '#ffb878', shadeTo: '#1e1636', black: '#0c0916', win: '#0e0a1c', top: '#a8705c', rim: '#ffc070', rimW: 1.9, edge: '#ffb866', domeC: ['#3c4a74', '#463e68'], litWin: 0.16, reflect: 0.05, castA: 0.7, blackLift: 0.12, lw: 1.5 };
 export const RUIN = { ruin: true, sun: [-0.9, 0.25], lit: ['#3e3a46', '#37313f', '#463c38', '#323440', '#40363c'], glass: ['#30384a'], hi: '#746c7a', shadeTo: '#1a1420', black: '#09070e', win: '#07060a', amber: '#ff7a2a', reflC: '#6a5a60', top: '#39333f', rim: '#ff6a26', rimW: 1.2, dots: '#ff5a2a', domeC: ['#353c54', '#3c3650', '#2e4048'], ink: '#060509', litWin: 0.012, reflect: 0, castA: 0.75, blackLift: 0.1, winMix: 0.9, lw: 1.5 };
+
+export const NOON = { ...DAY, lit: ['#fff3da', '#f6f1ea', '#e6edf6', '#ffe3bd', '#d6e4f2', '#ffeeb0', '#f6d9cf', '#e4f3ea'], glass: ['#5aa6ea', '#4cbcd2', '#7fa4ee'], hi: '#ffffff', shadeTo: '#93aee0', black: '#3c5296', win: '#4a72b8', amber: '#fff3b8', reflC: '#ffffff', top: '#fbf6ee', rim: '#d2f0ff', domeC: ['#64acea', '#8ea4ea', '#56c4cc'], litWin: 0.015, reflect: 0.13 };
 
 // No block may rise more than a little above the horizon, so that The Tower stands far above all of them.
 const low = (h, z, r, k0, k1) => Math.min(h, 150 + z * lerp(k0, k1, r));
@@ -16,13 +19,13 @@ const LAYERS = {
 };
 
 export default async env => {
-  const ruin = env.args[0] !== 'day', which = ['far', 'mid', 'near'].find(n => env.args.includes(n)) ?? 'mid', Lr = LAYERS[which], p = setup(env, 3400, Lr.h), { g } = p, R = rng((ruin ? 900 : 100) + which.length * 7 + (which === 'far' ? 3 : 0)), cam = camera(3400, Lr.hy, 2400, 150), name = (ruin ? 'ruin_' : 'day_') + which;
-  const hazeC = hex(ruin ? (which === 'far' ? '#3c1610' : '#281018') : (which === 'far' ? '#f2ac7e' : which === 'mid' ? '#d08a84' : '#3a2850')), S = { ...(ruin ? RUIN : which === 'near' ? DUSK : DAY), hazeC, hazeAt: Lr.haze };
+  const fine = env.args[0] === 'fine', ruin = !fine && env.args[0] !== 'day', which = ['far', 'mid', 'near'].find(n => env.args.includes(n)) ?? 'mid', Lr = LAYERS[which], p = setup(env, 3400, Lr.h), { g } = p, R = rng((ruin || fine ? 900 : 100) + which.length * 7 + (which === 'far' ? 3 : 0)), cam = camera(3400, Lr.hy, 2400, 150), name = (fine ? 'fine_' : ruin ? 'ruin_' : 'day_') + which;
+  const hazeC = hex(fine ? (which === 'far' ? '#cfe8f8' : which === 'mid' ? '#bcdcf4' : '#8fb6e0') : ruin ? (which === 'far' ? '#3c1610' : '#281018') : (which === 'far' ? '#f2ac7e' : which === 'mid' ? '#d08a84' : '#3a2850')), S = { ...(fine ? NOON : ruin ? RUIN : which === 'near' ? DUSK : DAY), hazeC, hazeAt: Lr.haze };
   if (ruin && which === 'far') { S.blackLift = 0.05; S.lit = S.lit.map(c => mix(hex(c), [20, 10, 12], 0.35)); }
   const list = plan(R, cam, { ...Lr, yaw: 0.78, height: (x, z, r, r2) => { const sx = 1700 + cam.f * x / z, open = which === 'mid' && sx > 1560 && sx < 2240; return Math.min(open ? 55 + 80 * r : Lr.height(x, z, r, r2), cam.h + (Lr.hy - 26) * z / cam.f); } });
   if (ruin) { wreck(list, which === 'near' ? 0.9 : 0.86, which === 'far' ? 0.1 : 0.2); S.fireX = 1900; if (which === 'mid') for (const B of list) { const sx = 1700 + cam.f * B.x / B.z; if (sx > 1500 && sx < 2300) { B.snap = 0; B.tilt = 0; } } }
   // the ground of this strip: streets in shadow, solid from the far edge of the strip down
-  const yg = Lr.hy + cam.f * cam.h / Lr.z1, gc = c => css(mix(hex(c), hazeC, Lr.haze(Lr.z1) * 0.8)); g.fillStyle = vgrad(g, yg, Lr.h, [[0, gc(ruin ? '#120c14' : which === 'near' ? '#141022' : '#3a2c5c')], [1, gc(ruin ? '#08060c' : which === 'near' ? '#0a0814' : '#221a40')]]); g.fillRect(0, yg, 3400, Lr.h - yg + 2);
+  const yg = Lr.hy + cam.f * cam.h / Lr.z1, gc = c => css(mix(hex(c), hazeC, Lr.haze(Lr.z1) * 0.8)); g.fillStyle = vgrad(g, yg, Lr.h, [[0, gc(fine ? '#5f86c0' : ruin ? '#120c14' : which === 'near' ? '#141022' : '#3a2c5c')], [1, gc(fine ? '#3f639e' : ruin ? '#08060c' : which === 'near' ? '#0a0814' : '#221a40')]]); g.fillRect(0, yg, 3400, Lr.h - yg + 2);
   // sky-bridges between neighbours, and the elevated line (near strip), drawn in depth order with the towers
   const extra = [];
   if (which !== 'far') { let made = 0; for (let i = 0; i < list.length && made < (which === 'mid' ? 16 : 9); i++) { const A = list[i]; if (A.kind !== 'box' || A.h < (which === 'mid' ? 170 : 70) || hash2(3)(A.seed, 1) > 0.5) continue; const Bn = list.find(q => q !== A && q.kind === 'box' && Math.hypot(q.x - A.x, q.z - A.z) < Lr.pitch * 1.3 && Math.min(q.h, q.cut ?? 1e9) > A.h * 0.5 && Math.abs(q.z - A.z) < 40); if (!Bn) continue; made++;
@@ -36,7 +39,7 @@ export default async env => {
         if (!ruin ? (k >= 12 && k <= 17) : (k >= 13 && k <= 15)) { box(g, cam, { ...S, lit: ['#b9c4d8'], top: ruin ? '#3a3640' : '#cfd6e6' }, B2, { w: len * 0.94, d: 7, y0: yT, y1: yT + 5.4 }, hz, lw, false, null, true); const c = Math.cos(dir), s = Math.sin(dir), q = (u, y) => cam.p(x + c * u * len / 2 + s * 3.6, y, z + s * u * len / 2 - c * 3.6); poly(g, [q(-0.84, yT + 2.2), q(0.84, yT + 2.2), q(0.84, yT + 4.3), q(-0.84, yT + 4.3)], ruin ? '#07060a' : '#ffe9a8'); g.fillStyle = S.ink; for (let u = -0.6; u < 0.8; u += 0.28) rule(g, q(u, yT + 2.2), q(u, yT + 4.3), lw * 0.9); } } }); } }
   const all = [...list, ...extra].sort((a, b) => b.z - a.z), fires = []; for (const B of all) B.draw ? B.draw() : drawTown(g, cam, [B], S).forEach(f => fires.push(f));
   // air between the strips: each sinks into haze (day) or smoke-dark (ruin) toward its foot
-  atop(p, q => { q.fillStyle = ruin ? vgrad(q, Lr.hy - 200, Lr.h, [[0, 'rgba(10,6,10,0)'], [0.55, 'rgba(12,6,10,0.35)'], [1, 'rgba(8,5,9,0.8)']]) : which === 'near' ? vgrad(q, 300, Lr.h, [[0, 'rgba(14,10,30,0)'], [1, 'rgba(10,8,22,0.6)']]) : vgrad(q, Lr.hy - 250, Lr.h, [[0, css(hazeC, 0)], [0.6, css(hazeC, which === 'far' ? 0.4 : 0.3)], [1, css(mix(hazeC, [60, 40, 90], 0.5), 0.62)]]); q.fillRect(0, 0, 3400, Lr.h); });
+  atop(p, q => { q.fillStyle = ruin ? vgrad(q, Lr.hy - 200, Lr.h, [[0, 'rgba(10,6,10,0)'], [0.55, 'rgba(12,6,10,0.35)'], [1, 'rgba(8,5,9,0.8)']]) : fine ? vgrad(q, Lr.hy - 250, Lr.h, [[0, css(hazeC, 0)], [0.6, css(hazeC, which === 'far' ? 0.42 : which === 'mid' ? 0.26 : 0.08)], [1, css(mix(hazeC, [70, 120, 190], 0.45), which === 'near' ? 0.34 : 0.6)]]) : which === 'near' ? vgrad(q, 300, Lr.h, [[0, 'rgba(14,10,30,0)'], [1, 'rgba(10,8,22,0.6)']]) : vgrad(q, Lr.hy - 250, Lr.h, [[0, css(hazeC, 0)], [0.6, css(hazeC, which === 'far' ? 0.4 : 0.3)], [1, css(mix(hazeC, [60, 40, 90], 0.5), 0.62)]]); q.fillRect(0, 0, 3400, Lr.h); });
   spatter(p.g, R, 0, 0, 0, 0, 0); grain(p, 0.05, which.length * 3 + (ruin ? 1 : 0));
   const an = { skyline: Math.round(Lr.hy), solid: Math.round(yg) }; if (ruin) an.fires = fires.filter(f => f[0] > 0 && f[0] < 3400 && f[1] > 0).map(f => f.map(v => Math.round(v * 1)));
   done(env, p, name, an);

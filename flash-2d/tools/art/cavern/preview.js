@@ -2,13 +2,13 @@
 //   npx electron tools/canvas.mjs tools/art/cavern/preview.js <outDir> [moods | hall | check | "w,camX,camY,mood,glow,boss,t" name]
 import { CavernBackdrop } from '../../../js/render/cavern.js';
 
-export default async ({ loadImage, save, canvas, args, log }) => {
+export default async ({ loadImage, save, canvas, args, log, fs }) => {
   const out = args[0] || 'preview', set = args[1] || 'moods';
-  const flash = await loadImage('img/sprites/flash.png');
+  const flash = await loadImage('img/sprites/heroes/flash.png'), [fx, fy, fw, fh] = JSON.parse(fs.readFileSync('img/sprites/heroes/flash.json')).frames[0];
   const fresh = async () => { const b = new CavernBackdrop(); await b.load({ image: src => loadImage(src).catch(() => null) }); return b; };
   let back = await fresh();
   const shot = (w, s, floor = 190) => { const c = canvas(w, 224), g = c.getContext('2d'); g.imageSmoothingEnabled = false; back.draw(g, w, s);
-    g.fillStyle = '#120808'; g.fillRect(0, floor, w, 224 - floor); g.fillStyle = '#6d2400'; g.fillRect(0, floor, w, 2); g.drawImage(flash, 1, 1, 37, 45, Math.round(w * 0.45), floor - 45 + 20 - 25 + 5, 37, 45);
+    g.fillStyle = '#120808'; g.fillRect(0, floor, w, 224 - floor); g.fillStyle = '#6d2400'; g.fillRect(0, floor, w, 2); g.drawImage(flash, fx, fy, fw, fh, Math.round(w * 0.45), floor - fh / 2, fw / 2, fh / 2);
     back.front(g, w, s); return c; };
   const sheet = (name, shots, cols, w, S = 2, floor = 190) => { const rows = Math.ceil(shots.length / cols), c = canvas(cols * (w * S + 6), rows * (224 * S + 6)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height);
     shots.forEach((s, i) => { const im = shot(w, s, floor), x = (i % cols) * (w * S + 6), y = Math.floor(i / cols) * (224 * S + 6); g.drawImage(im, x, y, w * S, 224 * S); g.fillStyle = '#000'; g.fillRect(x, y, 230, 12); g.fillStyle = '#ff0'; g.font = '10px monospace'; g.fillText(`mood ${s.mood} cam ${s.camX},${s.camY} glow ${s.glow} boss ${s.boss}`, x + 2, y + 9); });

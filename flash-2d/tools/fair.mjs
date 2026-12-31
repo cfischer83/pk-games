@@ -1,8 +1,8 @@
 // Is the cave fair on the way down?   Steps, runs and jumps off every edge in the cave, in every way a player might, and reports every hazard he comes down on:
-// was it on the screen when he left the ground, and for how long before it hit him?   node tools/fair.mjs
+// was it on the screen when he left the ground, and for how long before it hit him?   node tools/fair.mjs [level number: 3 or 4]
 import { LEVELS } from '../js/levels/index.js';
 import { World, buildLevel, VIEW_H } from '../js/sim/world.js';
-const def = LEVELS[2], L = buildLevel(def), T = L.terrain, VW = 400, blind = new Map(), seen = new Map(); let falls = 0;
+const def = LEVELS[+(process.argv[2] ?? 3) - 1], L = buildLevel(def), T = L.terrain, VW = 400, blind = new Map(), seen = new Map(); let falls = 0;
 const beacons = L.things.filter(t => t.type === 'beacon');
 const parts = [];      // every edge: x, y, which way it is left
 for (const r of L.runs) { const n = r.px.length - 1; if (!r.prev) parts.push([r.px[0], r.py[0], -1]); if (!r.next) parts.push([r.px[n], r.py[n], 1]); }

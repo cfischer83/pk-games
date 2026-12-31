@@ -1,15 +1,25 @@
-// Skies of the opening: the golden evening and the ash sky fifty years later.
-//   npx electron tools/canvas.mjs tools/art/comic/env/sky.js day|ruin [draft]
+// Skies of the opening: the golden evening and the ash sky fifty years later. And a clear noon for the title screen once the past has been put right.
+//   npx electron tools/canvas.mjs tools/art/comic/env/sky.js day|ruin|fine [draft]
 //   -> day_sky + day_clouds + day_haze, or ruin_sky + ruin_clouds   (sky: colour, stars and glow only; clouds on their own transparent picture)
 import { setup, layer, atop, done, mix, hex, clamp, lerp, sstep, rng, noise2, fbm, vgrad, rgrad, grain, spatter, rule, INK } from './kit.js';
 import { heap, streak, plume, field, paint } from './cloud.js';
 
 const along = (a, b) => { const A = hex(a), B = hex(b); return (y0, y1) => fy => mix(A, B, sstep(y0, y1, fy)); };
 export default async env => {
-  const ruin = env.args[0] !== 'day', p = setup(env, 3400, 1700), { g } = p, pc = layer(p), k = p.S, W = p.c.width, Hh = p.c.height, R = rng(ruin ? 5 : 12);
+  const fine = env.args[0] === 'fine', ruin = !fine && env.args[0] !== 'day', p = setup(env, 3400, 1700), { g } = p, pc = layer(p), k = p.S, W = p.c.width, Hh = p.c.height, R = rng(ruin ? 5 : 12);
   // clouds go on their own transparent picture (the planet is drawn between the sky and the clouds)
   const cloud = (t, puffs, opt) => { const raw = t.c.getContext('2d'); raw.save(); raw.setTransform(1, 0, 0, 1, 0, 0); paint(raw, W, Hh, field(W, Hh, puffs, k, { rough: opt.rough ?? 46, roughAmp: opt.roughAmp ?? 10, seed: opt.seed, warp: opt.warp ?? 26, billow: opt.billow }), { k, R, ...opt }); raw.restore(); };
-  if (ruin) {
+  if (fine) {
+    g.fillStyle = vgrad(g, 0, 1700, [[0, '#0f56c8'], [0.25, '#1f78e4'], [0.5, '#46a2f4'], [0.7, '#86c9fb'], [0.83, '#c6e9fd'], [0.88, '#e8f8ff'], [1, '#bfe2f6']]); g.fillRect(0, 0, 3400, 1700);
+    const L = [-0.55, -0.6, 0.55], ink = '#2f62b0', white = { hi: along('#ffffff', '#ffffff')(0, 1), base: along('#e6f3ff', '#f2f9ff')(0.2, 0.8), shade: along('#b4d4f7', '#cfe7fc')(0.2, 0.85), deep: along('#86b2ec', '#a8d0f5')(0.2, 0.85) };
+    // low and far: thin bars and small heaps standing on the horizon
+    const far = []; for (let i = 0; i < 12; i++) far.push(...streak(R, R() * 3600 - 100, 1190 + R() * 210, 400 + R() * 800, 8 + R() * 14)); for (let i = 0; i < 8; i++) far.push(...heap(R, 120 + i * 450 + R() * 180, 1370 + R() * 40, 320 + R() * 320, 70 + R() * 60, { depth: 3, stretch: 0.6 }));
+    cloud(pc, far, { cols: white, L, black: -0.6, ink: '#7fb0e6', seed: 3, rough: 30, roughAmp: 4, line: 0.7, feather: 0.5, mottle: 0.02, warp: 10, fine: 2.4, cuts: [0.58, 0.3, 0.02] });
+    // round white heaps with plenty of blue between them
+    const mid = []; for (const [x, y, w, h] of [[2860, 1250, 820, 200], [3230, 1090, 560, 210], [2280, 1300, 520, 110], [330, 880, 640, 190], [120, 720, 380, 150], [1560, 640, 520, 120], [1180, 1100, 420, 96], [1730, 330, 330, 74], [3260, 520, 420, 100]]) mid.push(...heap(R, x, y, w, h, { depth: 4, stretch: 0 }));
+    mid.push(...streak(R, 1650, 690, 900, 12), ...streak(R, 640, 480, 700, 11), ...streak(R, 2760, 700, 620, 10));
+    cloud(pc, mid, { cols: white, L, black: -0.5, ink, seed: 9, line: 0.9, feather: 0.9, featherStep: 6, broad: 100, broadW: 0.92, cuts: [0.6, 0.34, 0.04], mottle: 0.006, warp: 12, fine: 5, rough: 0, crease: 3 });
+  } else if (ruin) {
     g.fillStyle = vgrad(g, 0, 1700, [[0, '#07060c'], [0.3, '#130d18'], [0.55, '#2a121c'], [0.7, '#5e1a14'], [0.765, '#c4380f'], [0.8, '#ff7a1e'], [0.83, '#ffb24a'], [0.85, '#e0541a'], [0.9, '#3a1210'], [1, '#120a0e']]); g.fillRect(0, 0, 3400, 1700);
     // the tear of light: a ragged bright gash, brightest left of centre
     g.fillStyle = rgrad(g, 1250, 1390, 1500, [[0, 'rgba(255,214,120,0.85)'], [0.25, 'rgba(255,150,50,0.4)'], [1, 'rgba(255,90,20,0)']]); g.save(); g.translate(0, 1390); g.scale(1, 0.085); g.translate(0, -1390); g.fillRect(-400, -200, 4200, 3200); g.restore();
@@ -46,5 +56,5 @@ export default async env => {
     // the shot where the planet first shows: only thin streaks lying low over the horizon
     const ph = layer(p); let hz = lowStreaks(); for (let i = 0; i < 10; i++) hz.push(...streak(R, R() * 3600 - 100, 1040 + R() * 200, 700 + R() * 1200, 9 + R() * 12)); cloud(ph, hz, farOpt); grain(ph, 0.04, 6, 120); done(env, ph, 'day_haze');
   }
-  grain(p, 0.045, 6, 120); grain(pc, 0.045, 6, 120); done(env, p, ruin ? 'ruin_sky' : 'day_sky', { opaque: true, horizon: ruin ? 1390 : 1470 }); done(env, pc, ruin ? 'ruin_clouds' : 'day_clouds');
+  grain(p, fine ? 0.012 : 0.045, 6, 120); grain(pc, fine ? 0.015 : 0.045, 6, 120); done(env, p, fine ? 'fine_sky' : ruin ? 'ruin_sky' : 'day_sky', { opaque: true, horizon: ruin ? 1390 : 1470 }); done(env, pc, fine ? 'fine_clouds' : ruin ? 'ruin_clouds' : 'day_clouds');
 };

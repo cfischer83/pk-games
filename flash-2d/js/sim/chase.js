@@ -8,21 +8,22 @@ export const IMPACT = 156, SHOCK = 372;
 const LEASH = { up: 150, down: 118, right: 205 };
 
 export class Chase {
-  /** def: { dir, at: x that sets it off, x0/y0: where the front starts, x1/y1: where it stops, end: x past which he is safe, speed, shock: comes with the shockwave } */
+  /** Levels that wind say for themselves when it starts and ends: begins(p), begun(checkpoint), out(p). kind: 'steam' looks and burns white.
+   *  def: { dir, at: x that sets it off, x0/y0: where the front starts, x1/y1: where it stops, end: x past which he is safe, speed, shock: comes with the shockwave } */
   constructor(def) { const down = def.dir === 'down'; Object.assign(this, def, { def, on: false, done: false, t: 0, v: 0, hold: 0, front: def.dir === 'right' ? def.x0 : def.y0, gap: 9e9, power: 0, sign: down ? 1 : -1 }); }
   start(w, front, hold = 0) { this.on = true; this.t = 0; this.hold = hold; this.v = 0; if (front !== undefined) this.front = front; w.emit('chase', w.player ?? { x: this.at, y: 0 }, { chase: this }); }
   /** Where the front starts for someone who sets out again from a checkpoint at `at`. */
   behind(at) { return this.dir === 'up' ? Math.min(this.y0, at.y + 330) : this.dir === 'down' ? Math.max(this.y0, at.y - 420) : at.x - 480; }
   /** Is a checkpoint at `at` past it? */
-  past(at) { return at.x > this.end || this.dir === 'up' && at.y < this.y1 - 40 || this.dir === 'down' && at.y > this.y1 + 40; }
+  past(at) { return this.out ? this.out({ ...at, y: at.y - 20 }) : at.x > this.end || this.dir === 'up' && at.y < this.y1 - 40 || this.dir === 'down' && at.y > this.y1 + 40; }
   step(w) {
     const p = w.player;
     if (!this.on) {
-      if (this.done || p.dead || p.x < this.at || p.x > this.end || this.shock && !(w.crashT >= SHOCK)) return;
-      if (this.shock) { this.start(w, Math.min(this.y0, w.cam.y + 224 / (w.cam.zoom ?? 1) + 26)); this.power = 1; } else this.start(w);
+      if (this.done || p.dead || (this.begins ? !this.begins(p) : p.x < this.at || p.x > this.end) || this.shock && !(w.crashT >= SHOCK)) return;
+      if (this.shock) { this.start(w, Math.min(this.y0, w.cam.y + 224 / (w.cam.zoom ?? 1) + 26)); this.power = 1; } else this.start(w, undefined, this.pause ?? 0);
     }
     this.t++; if (this.hold > 0) this.hold--;
-    const out = p.x > this.end || this.dir === 'up' && p.y < this.y1 - 60 && p.ground || this.dir === 'down' && p.y > this.y1 + 30 && p.ground;
+    const out = this.out ? this.out(p) : p.x > this.end || this.dir === 'up' && p.y < this.y1 - 60 && p.ground || this.dir === 'down' && p.y > this.y1 + 30 && p.ground;
     if (this.done || out) { this.fade(w); return; }
     this.power = Math.min(1, this.power + (this.dir === 'down' ? 0.025 : 0.012));
     if (p.dead) { this.move(this.dir === 'right' ? 3 : 1.2); return; }

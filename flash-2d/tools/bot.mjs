@@ -77,8 +77,10 @@ const MOVES = {
   right: () => R, wait: () => NONE, left: () => L,
   hop: i => ({ right: true, jump: i < 5 }), leap: () => ({ right: true, jump: true }), up: () => ({ jump: true }), back: () => ({ left: true, jump: true }),
   dash: i => ({ right: true, homing: i === 1 }), home: i => ({ homing: i === 1 }), roll: i => ({ right: true, down: true }), shoot: i => ({ right: true, shoot: i === 1 }), aim: i => ({ shoot: i === 1 }),
-  again: i => ({ right: true, jump: i > 1 }), duck: () => ({ down: true }), backup: i => ({ left: true, jump: i > 1 }),
+  again: i => ({ right: true, jump: i > 1 }), duck: () => ({ down: true }),  backup: i => ({ left: true, jump: i > 1 }),
 };
+/** Where red locks have to be shot: from a crouch too, and at what comes from behind. */
+const GUNS = { ...MOVES, low: i => ({ down: true, shoot: i === 6 }), turn: i => ({ left: i < 2, shoot: i === 4 }) };
 /** Where a level winds, everything can be done to the left as well. */
 const BOTH = { ...MOVES }; for (const m of ['hop', 'leap', 'dash', 'again', 'roll']) BOTH[m + '<'] = i => { const o = MOVES[m](i); return { ...o, right: false, left: !!o.right }; };
 function solve(w0, { goal, score, beam = 36, maxLayers = 1500, key, moves = MOVES }, t0 = Date.now()) {
@@ -109,7 +111,15 @@ const JOBS = [() => ({
   start: { from: null, to: 'a0' }, 'careful A': { from: 'a1', to: 'b0' }, 'climb 1': { from: 'b2', to: 'b1', rise: true }, 'careful B, cave': { from: 'c0', to: 'c1', cave: true }, 'careful B, over the top': { from: 'c0', to: 'c1', high: true }, 'climb 2': { from: 'c1', to: 'd0', rise: true }, descent: { from: 'd0', to: 'dt', sink: true }, beach: { from: 'e0', won: true },
 }), () => ({
   ...Object.fromEntries([null, ...level.things.filter(t => t.type === 'beacon').map(t => t.o.id)].flatMap((a, i, l) => i < l.length - 1 ? [[`${a ?? 'start'} to ${l[i + 1]}`, { from: a, to: l[i + 1], way: true }]] : [])), keeper: { from: 'k0', boss: true },
+}), () => ({
+  ...Object.fromEntries([null, ...level.things.filter(t => t.type === 'beacon').map(t => t.o.id)].flatMap((a, i, l) => i < l.length - 1 ? [[`${a ?? 'start'} to ${l[i + 1]}`, { from: a, to: l[i + 1], way: true }]] : [])), 'i0 to the coast': { from: 'i0', home: true, way: true },
+}), () => ({
+  start: { from: null, to: 'a0' }, 'rush hour': { from: 'b0', to: 'b1' }, 'the climb': { from: 'c0', to: 'd0', rise: true }, 'the arcade': { from: 'd0', to: 'd1', beam: 14, guns: true }, 'the tram': { from: 'd1', to: 'e0', guns: true, beam: 20 }, 'gardens 1': { from: 'e0', to: 'e1' }, 'gardens 2': { from: 'e1', to: 'f0' }, 'to the gate': { from: 'f0', won: true },
 })];
+/** Red locks shot so far. */
+const opened = w => w.opened;
+/** How far his aim is from the next red lock ahead: it draws the search towards the right height. */
+const offAim = w => { const p = w.player; let d = 0, near = 340; for (const o of w.objs) if (o.mark && o.x > p.x && o.x - p.x < near) { near = o.x - p.x; d = Math.abs(p.y + (p.crouch ? 10 : -2) - o.y); } return d; };
 /** On a ledge in the gorge: how far it is to the nearest end that is not against a wall. */
 function toHole(p) { const r = p.run, k = level.chases.find(c => c.dir === 'down'); if (!r || !k || r.next || r.style === 'rail') return 0; const a = r.minX - (k.at + 300) > 24 ? Math.abs(p.x - r.minX) : 1e9, b = k.end - 210 - r.maxX > 24 ? Math.abs(p.x - r.maxX) : 1e9, d = Math.min(a, b); return d > 1e8 ? 0 : d; }
 const BUDGET = 40e3;
@@ -120,17 +130,17 @@ function runJob(name) {
   if (J.boss) r = solve(w, { goal: v => v.boss?.state === 'defeat' || v.boss?.down, beam: 30, moves: level.path ? BOTH : MOVES, maxLayers: 700, key: v => `${v.boss?.hp},${Math.round(v.player.x / 24)},${Math.round(v.player.y / 30)},${v.player.bolts}`,
     score: v => -v.boss.hp * 400 - (v.boss.vulnerable ? Math.abs(v.boss.x - v.player.x) * 0.6 : Math.abs(v.lock.x + v.viewW / 2 - v.player.x) * 0.1) + v.player.bolts * 260 }, t0);
   else {
-    const goal = J.won ? v => v.won : J.to ? v => v.checkpoint?.id === J.to : v => v.player.x > J.goalX, floorY = thing(J.from ?? 'a0').y;
+    const goal = J.won ? v => v.won : J.home ? v => !!v.ending : J.to ? v => v.checkpoint?.id === J.to : v => v.player.x > J.goalX, floorY = thing(J.from ?? 'a0').y;
     if (J.way) { const P = level.path, s0 = P.along(w.player.x, w.player.y); r = solve(w, { goal, beam: 34, maxLayers: 700, moves: BOTH, key: v => `${Math.round(v.player.x / 16)},${Math.round(v.player.y / 16)},${Math.sign(Math.round(v.player.vx))},${v.player.ground}`,
       score: v => { const p = v.player; v.prog = P.along(p.x, p.y, v.prog ?? s0, 420); return v.prog - P.off * 0.8 + p.bolts * 110 + (p.ground ? 30 : 0) - (p.hurtT > 0 ? 60 : 0); } }, t0); }
-    else r = solve(w, { goal, beam: 30, maxLayers: 700, key: v => `${Math.round(v.player.x / 16)},${Math.round(v.player.y / 16)},${Math.round(v.player.speed / 2)},${v.player.ground}`,
-      score: v => { const p = v.player, foot = thing('c0').x - 540; if (J.sink) { const k = v.chase; return (p.y - floorY) * 1.6 + (p.y > floorY + 150 ? 700 - toHole(p) * 0.35 : p.x - thing('d0').x) + (p.y > thing('dt').y - 200 ? p.x : 0) + p.bolts * 70 + (p.ground ? 40 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } if (J.rise) { const k = v.chases.find(c => c.dir === 'up' && c.on); return (floorY - p.y) * 1.6 + p.x * (p.run?.style === 'rail' ? 1 : 0.12) + p.bolts * 70 + (p.ground ? 60 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } return (J.climb ? Math.min(p.x, foot) + (p.x > foot ? (floorY - p.y) * 2.2 : 0) : p.x) + p.bolts * 70 + (p.ground ? 15 : 0) - (J.cave || J.high ? wrongWay(p, J.cave) : 0) - (J.tunnel ? Math.max(0, floorY - 200 - p.y) : 0) - (J.high && p.x > cp.x + 420 && p.x < cp.x + 1500 ? Math.max(0, p.y - floorY + 150) * 3 : 0); } }, t0);
+    else r = solve(w, { goal, beam: J.beam ?? 30, maxLayers: 700, moves: J.guns ? GUNS : MOVES, key: v => `${Math.round(v.player.x / 16)},${Math.round(v.player.y / 16)},${Math.round(v.player.speed / 2)},${v.player.ground},${opened(v)}`,
+      score: v => opened(v) * 170 - offAim(v) * 0.5 + (v => { const p = v.player, foot = thing('c0').x - 540; if (J.sink) { const k = v.chase; return (p.y - floorY) * 1.6 + (p.y > floorY + 150 ? 700 - toHole(p) * 0.35 : p.x - thing('d0').x) + (p.y > thing('dt').y - 200 ? p.x : 0) + p.bolts * 70 + (p.ground ? 40 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } if (J.rise) { const k = v.chases.find(c => c.dir === 'up' && c.on); return (floorY - p.y) * 1.6 + p.x * (p.run?.style === 'rail' ? 1 : 0.12) + p.bolts * 70 + (p.ground ? 60 : 0) + (k ? Math.min(0, k.gap - 60) : 0); } return (J.climb ? Math.min(p.x, foot) + (p.x > foot ? (floorY - p.y) * 2.2 : 0) : p.x) + p.bolts * 70 + (p.ground ? 15 : 0) - (J.cave || J.high ? wrongWay(p, J.cave) : 0) - (J.tunnel ? Math.max(0, floorY - 200 - p.y) : 0) - (J.high && p.x > cp.x + 420 && p.x < cp.x + 1500 ? Math.max(0, p.y - floorY + 150) * 3 : 0); })(v) }, t0);
   }
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
   if (r.stuck) { const p = r.stuck.w.player; return { ok: false, moves: unwind(r.stuck), text: `FAIL ${tag}${name}: got to ${Math.round(p.x)},${Math.round(p.y)}${J.boss ? ` boss hp ${r.stuck.w.boss?.hp}` : ''} (${secs}s search${Date.now() - t0 > BUDGET ? ', out of time' : ''})` }; }
   // Play the moves back from the checkpoint: the same input has to give the same result
   const moves = [...script, ...unwind(r.s)], q = new World(def, level, { checkpoint: cp }), pts = []; let k = 0, hits = 0;
-  for (const m of moves) { const one = m[0] === '.'; for (let i = 0; i < (one ? 1 : N); i++) { const b = q.player.bolts; q.step(one ? (m === '.r' ? R : NONE) : BOTH[m](i)); if (q.player.bolts < b) hits++; q.events.length = 0; if (k++ % 6 === 0) pts.push([Math.round(q.player.x), Math.round(q.player.y)]); } }
+  for (const m of moves) { const one = m[0] === '.'; for (let i = 0; i < (one ? 1 : N); i++) { const b = q.player.bolts; q.step(one ? (m === '.r' ? R : NONE) : (BOTH[m] ?? GUNS[m])(i)); if (q.player.bolts < b) hits++; q.events.length = 0; if (k++ % 6 === 0) pts.push([Math.round(q.player.x), Math.round(q.player.y)]); } }
   return { ok: !q.player.dead, text: `ok   ${tag}${name}: done in ${(q.clock / 60).toFixed(1)}s of play, hits taken ${hits}, bolts left ${q.player.bolts} (${secs}s search)`, pts, moves };
 }
 async function solveAll() {

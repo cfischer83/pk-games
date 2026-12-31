@@ -62,6 +62,21 @@
   },
   "portal": {
    "file": "music/portal.mp3"
+  },
+  "level4": {
+   "file": "music/level4.mp3",
+   "loopStart": 11.888889,
+   "loopEnd": 127.444444
+  },
+  "steam": {
+   "file": "music/steam.mp3",
+   "loopStart": 6.037975,
+   "loopEnd": 54.645571
+  },
+  "level5": {
+   "file": "music/level5.mp3",
+   "loopStart": 9.956522,
+   "loopEnd": 100.391306
   }
  },
  "sfx": {
@@ -370,6 +385,60 @@
   },
   "story_forest": {
    "file": "sfx/story_forest.mp3"
+  },
+  "keeper_hm": {
+   "file": "sfx/keeper_hm.mp3"
+  },
+  "glimmer": {
+   "file": "sfx/glimmer.mp3"
+  },
+  "steamrise": {
+   "file": "sfx/steamrise.mp3"
+  },
+  "boil": {
+   "file": "sfx/boil.wav"
+  },
+  "gnat_buzz": {
+   "file": "sfx/gnat_buzz.wav"
+  },
+  "gnat_warn": {
+   "file": "sfx/gnat_warn.wav"
+  },
+  "gnat_dart": {
+   "file": "sfx/gnat_dart.wav"
+  },
+  "gnat_pop": {
+   "file": "sfx/gnat_pop.wav"
+  },
+  "holo_on": {
+   "file": "sfx/holo_on.wav"
+  },
+  "holo_off": {
+   "file": "sfx/holo_off.wav"
+  },
+  "awning": {
+   "file": "sfx/awning.wav"
+  },
+  "hoop": {
+   "file": "sfx/hoop.mp3"
+  },
+  "lock_open": {
+   "file": "sfx/lock_open.mp3"
+  },
+  "barrier_down": {
+   "file": "sfx/barrier_down.mp3"
+  },
+  "tram_go": {
+   "file": "sfx/tram_go.mp3"
+  },
+  "tram_stop": {
+   "file": "sfx/tram_stop.mp3"
+  },
+  "tram": {
+   "file": "sfx/tram.wav"
+  },
+  "gnat_wave": {
+   "file": "sfx/gnat_wave.wav"
   }
  }
 }

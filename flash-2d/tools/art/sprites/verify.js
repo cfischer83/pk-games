@@ -1,12 +1,11 @@
 // Checks the built atlas: npx electron tools/canvas.mjs tools/art/sprites/verify.js
 export default async ({ loadImage, canvas, log, fs }) => {
   const atlas = JSON.parse(fs.readFileSync('img/sprites/atlas.json', 'utf8')); let bad = 0; const err = m => { bad++; log('FAIL ' + m); };
-  const need = { flash: 'idle bored:4 lookup crouch run:6 sprint:4 ball:4 spindash:4 skid:2 push:4 balance:2 hurt:2 dead spring fall homing:2 victory:2 shoot_stand:2 shoot_run:6 shoot_sprint:4 shoot_air:2 shoot_crouch',
-    '': 'crawler.move:4 sentry.walk:4 sentry.aim:2 sentry.fire:2 bulwark.move:4 bulwark.turn bulwark.stun:2 mine.off:2 mine.warn:2 mine.on:4 hornet.fly:4 diver.hover:4 diver.dive:2 bomber.fly:4 bomber.drop:2 bomb.fall:2 drone.shot:2 ' +
+  const need = { '': 'crawler.move:4 sentry.walk:4 sentry.aim:2 sentry.fire:2 bulwark.move:4 bulwark.turn bulwark.stun:2 mine.off:2 mine.warn:2 mine.on:4 hornet.fly:4 diver.hover:4 diver.dive:2 bomber.fly:4 bomber.drop:2 bomb.fall:2 drone.shot:2 ' +
       'wizard.idle:4 wizard.taunt:4 wizard.cast:3 wizard.castup:3 wizard.tired:4 wizard.hurt wizard.vanish:6 wizard.defeat:6 orb.fly:4 orb.big:4 rain.fall:4 rain.mark:2 ' +
       'laser.beam:2 laser.muzzle:3 laser.hit:4 fx.explosion:8 fx.spark:5 fx.dust:5 fx.spindust:4 fx.jumpring:5 fx.reticle:4 fx.teleport:6 fx.pickup:5 fx.fire:4 fx.firebig:4 fx.smoke:5 fx.ember:3 ' +
       'bolt.spin:8 beacon.off beacon.lit:4 beacon.raise:4 spring.idle spring.fire:3 booster.on:4 platform.move:2 platform.crumble platform.debris:4 spikes.up gate.emitter gate.beam:2 crate ' +
-      'hud.bolt hud.bolt_empty hud.life hud.bossbar hud.wizard',
+      'hud.bolt hud.bolt_empty hud.bossbar hud.wizard',
     prop: 'lamp_broken lamp car_wreck hovercar_wreck rubble_small rubble_big rebar sign_bent billboard:2 antenna tree_burnt pipe_stack barricade pillar_broken statue_broken poster_wall cable_hang chain_hang' };
   for (const [pre, list] of Object.entries(need)) for (const it of list.split(' ')) { const [n, c = '1'] = it.split(':'); const name = (pre ? pre + '.' : '') + n; const a = atlas.anims[name];
     if (!a) { err('missing anim ' + name); continue; } if (a.frames.length < +c) err(`${name} has ${a.frames.length} frames, want ${c}`); }

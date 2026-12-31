@@ -1,17 +1,20 @@
-// Title screen and main menu, over the slowly passing ruins.
+// Title screen and main menu, over the slowly passing ruins. Once level 4 has been finished the city stands behind it whole.
 import { LEVELS } from '../levels/index.js';
 import { Backdrop } from '../render/background.js';
 import { Fx } from '../render/fx.js';
 import { Film } from '../render/film.js';
-import { DIR, RUIN, SKY, ruins, loadEnv, bigEnough } from '../render/paintings.js';
+import { DIR, RUIN, SKY, WHOLE, ruins, whole, loadEnv, bigEnough } from '../render/paintings.js';
 import { C, List, drawText, measureText, promptFor } from '../render/ui.js';
 import { Options } from './options.js';
 import { SCENES } from './index.js';
 
+const PUT_RIGHT = 'the-way-out';      // the level that has to be finished for that
+
 export class TitleScene {
-  constructor(game, { menu = false } = {}) { this.game = game; this.t = 0; this.menuOpen = menu; this.smooth = true; this.lead = 0; }
-  async load() { const a = this.a = this.game.assets; await a.loadSprites(); this.back = new Backdrop('cosmic-city-attacked'); await this.back.load(a); [this.logo, this.sub, this.hero] = await Promise.all(['img/ui/logo.png', 'img/ui/logo_sub.png', DIR + 'flash_hero.webp'].map(n => a.image(n))); this.fx = new Fx(a);
-    const f = this.film = new Film(this.game.view.film); if (!f.ok) return; f.max = bigEnough(); f.warm(); await loadEnv(f); const want = [...RUIN, ...SKY, 'flash_hero'].map(n => f.load(n, DIR + n + '.webp', { repeat: n.startsWith('map_') })); let all = false; Promise.all(want).then(() => { all = true; }); const t0 = performance.now(); while (!all && performance.now() - t0 < 12000) { f.pump(8); await new Promise(r => setTimeout(r, 4)); } }
+  /** fine: show the whole city whatever has been finished (dev mode). */
+  constructor(game, { menu = false, fine = false } = {}) { this.game = game; this.fine = fine || !!game.save.progress.best[PUT_RIGHT]; this.t = 0; this.menuOpen = menu; this.smooth = true; this.lead = 0; }
+  async load() { const a = this.a = this.game.assets; await a.loadSprites(); this.back = new Backdrop(this.fine ? 'cosmic-city' : 'cosmic-city-attacked'); await this.back.load(a); [this.logo, this.sub, this.hero] = await Promise.all(['img/ui/logo.png', 'img/ui/logo_sub.png', DIR + 'flash_hero.webp'].map(n => a.image(n))); this.fx = new Fx(a);
+    const f = this.film = new Film(this.game.view.film); if (!f.ok) return; f.max = bigEnough(); f.warm(); await loadEnv(f); const want = [...(this.fine ? WHOLE : [...RUIN, ...SKY]), 'flash_hero'].map(n => f.load(n, DIR + n + '.webp', { repeat: n.startsWith('map_') })); let all = false; Promise.all(want).then(() => { all = true; }); const t0 = performance.now(); while (!all && performance.now() - t0 < 12000) { f.pump(8); await new Promise(r => setTimeout(r, 4)); } }
   enter() { this.game.view.film.hidden = !this.film?.ok; this.game.audio.music('menu', { fade: 1.5 }); if (this.menuOpen) this.main(); }
   exit() { this.gone = true; this.game.view.film.hidden = true; this.film?.destroy?.(); }
   main(sel = 0) {
@@ -20,7 +23,7 @@ export class TitleScene {
   }
   levels() {
     const g = this.game, pr = g.save.progress, f = v => { const s = Math.floor(v / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    this.mode = 'levels'; this.list = new List(g, [...LEVELS.map((L, i) => { const open = i <= pr.unlocked, b = pr.best[L.id]; return { label: open ? `${L.number}. ${L.name}` : `${L.number}. Locked`, dim: !open, ok: () => g.go(() => SCENES.level(g, i)), note: b ? `Best score ${b.score}   Best time ${f(b.time)}` : 'Not finished yet' }; }), { label: 'Back', ok: () => this.main(1) }], { x: this.menuX(), y: 400, step: 60, size: 32, width: 560, onBack: () => this.main(1) });
+    this.mode = 'levels'; this.list = new List(g, [...LEVELS.map((L, i) => { const open = i <= pr.unlocked, b = pr.best[L.id]; return { label: open ? `${L.number}. ${L.name}` : `${L.number}. Locked`, dim: !open, ok: () => g.go(() => SCENES.level(g, i)), note: b ? `Best score ${b.score}   Best time ${f(b.time)}` : 'Not finished yet' }; }), { label: 'Back', ok: () => this.main(1) }], { x: this.menuX(), y: 400, step: 60, size: 32, width: 560, onBack: () => this.main(1) }); if (this.fine) this.list.noteColor = '#fff';
   }
   menuX() { return Math.max(300, this.game.view.uiW * 0.29); }
   step() {
@@ -29,7 +32,7 @@ export class TitleScene {
     if (this.menuOpen && this.list) { this.list.x = this.menuX(); this.list.update(); } else if (i.anyPressed && this.t > 20) { this.game.audio.sfx('menu_ok'); this.main(); }
   }
   draw(view) {
-    const t = this.t / 60, g = view.px, W = view.w; if (!this.film?.ok) { this.back?.draw(g, W, this.t * 0.9, 250 + Math.sin(t * 0.12) * 110, 0.25, t); this.fx?.drawAsh(g, { x: this.t * 0.6, y: 0 }, W, t); }
+    const t = this.t / 60, g = view.px, W = view.w; if (!this.film?.ok) { this.back?.draw(g, W, this.t * 0.9, 250 + Math.sin(t * 0.12) * 110, 0.25, t); if (!this.fine) this.fx?.drawAsh(g, { x: this.t * 0.6, y: 0 }, W, t); }
     const c = view.beginUI(), U = view.uiW; if (!this.film?.ok) { const grad = c.createLinearGradient(0, 0, U * 0.75, 0); grad.addColorStop(0, 'rgba(8,6,22,.72)'); grad.addColorStop(1, 'rgba(8,6,22,0)'); c.fillStyle = grad; c.fillRect(0, 0, U, 720); }
     const cover = this.options || this.help;
     if (this.film?.ok) this.paint(view, cover); else if (this.hero && !cover) this.stand(c, U, t);
@@ -42,9 +45,9 @@ export class TitleScene {
   /** The painted ruins with The Tower burning, and Flash in front of them. */
   paint(view, cover) {
     const f = this.film, U = view.uiW, cap = Math.min(1, 1440 / view.uiCanvas.height), t = this.t / 60 + this.lead, e = 1 - (1 - Math.min(1, t / 0.7)) ** 3, side = U / 2 - 40; f.t = t + 40; f.pump(1); f.size(U, Math.round(view.uiCanvas.width * cap), Math.round(view.uiCanvas.height * cap)); f.target(0);
-    ruins(f, t, { cam: [Math.sin(t * 0.07) * 46, Math.sin(t * 0.05) * 12], z: 1.03, tx: Math.min(490, U / 2 - 130), ty: -150, ts: 0.56 }); const x0 = this.menuX() - U / 2; f.draw('flat', x0, 0, 900, 1100, { a: [0.02, 0.012, 0.05, 0], b: [0.02, 0.012, 0.05, 0.86], shape: 2, alpha: 1 });
-    if (cover) f.fill([0.02, 0.012, 0.05, 0.6]); else if (f.has('flash_hero')) { const T = f.tex.get('flash_hero'), left = this.menuX() + 235 - U / 2, room = U / 2 - left + 40, s = Math.min(690 / T.h, room / T.w), x = left + room / 2; f.glow(x, 60, 470, [1, 0.36, 0.1], 0.3 * e); f.img('flash_hero', x + (1 - e) * 420, 22 + Math.sin(t * 1.1) * 5, { s }); f.embers({ n: 0.5, scale: 2.4, drift: 90, a: 0.5 }); }
-    f.finish({ vign: 0.6, fade: Math.min(1, t * 2.5) });
+    const fine = this.fine; (fine ? whole : ruins)(f, t, { cam: [Math.sin(t * 0.07) * 46, Math.sin(t * 0.05) * 12], z: 1.03, tx: Math.min(490, U / 2 - 130), ty: -150, ts: 0.56 }); const x0 = this.menuX() - U / 2; const dim = fine ? [0.02, 0.12, 0.36] : [0.02, 0.012, 0.05]; f.draw('flat', x0, 0, 900, 1100, { a: [...dim, 0], b: [...dim, fine ? 0.62 : 0.86], shape: 2, alpha: 1 });
+    if (cover) f.fill([...dim, 0.6]); else if (f.has('flash_hero')) { const T = f.tex.get('flash_hero'), left = this.menuX() + 235 - U / 2, room = U / 2 - left + 40, s = Math.min(690 / T.h, room / T.w), x = left + room / 2; f.glow(x, 60, 470, fine ? [1, 0.95, 0.75] : [1, 0.36, 0.1], (fine ? 0.22 : 0.3) * e); f.img('flash_hero', x + (1 - e) * 420, 22 + Math.sin(t * 1.1) * 5, { s }); if (!fine) f.embers({ n: 0.5, scale: 2.4, drift: 90, a: 0.5 }); }
+    f.finish({ vign: fine ? 0.3 : 0.6, fade: Math.min(1, t * 2.5) });
   }
   drawHelp(c, U) {
     c.fillStyle = 'rgba(6,5,16,.84)'; c.fillRect(0, 0, U, 720); const P = a => promptFor(this.game, a), x = U / 2, touch = this.game.input.device === 'touch', pad = this.game.input.device === 'gamepad'; drawText(c, 'How to play', x, 104, { size: 60, align: 'center', color: C.blue, outline: C.ink, outlineWidth: 10, weight: 3 });

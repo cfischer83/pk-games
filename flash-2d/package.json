@@ -8,6 +8,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "dev": "node tools/dev.mjs",
+    "heroes": "electron tools/canvas.mjs tools/art/heroes.js",
     "package": "node tools/package.mjs",
     "test": "node tools/bot.mjs",
     "test:casual": "node tools/casual.mjs",

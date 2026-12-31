@@ -9,23 +9,27 @@ import { Fx } from '../render/fx.js';
 import { drawPoison } from '../render/cave.js';
 import { C, List, drawText, measureText, panel, promptFor } from '../render/ui.js';
 import { Options } from './options.js';
+import { FINE } from '../core/view.js';
+import { ASK, cityBack, cityFront, citySolid, cityThing, gnat } from '../render/cityparts.js';
 
 const time = f => { const s = Math.floor(f / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const time2 = f => `${time(f)}.${String(Math.floor((f % 60) / 0.6)).padStart(2, '0')}`;
 const FIRE = ['#fff2a0', '#ffb624', '#ff6d00', '#b62400'], STEEL = ['#dadada', '#9191b6', '#48486d', '#ff9100'], CYAN = ['#ffffff', '#b6ffff', '#48dada', '#4891ff'], VIOLET = ['#ffffff', '#b6ffff', '#b66dff', '#6d24b6'];
 
+const WIDE = FINE, SOFT = true;      // the picture is drawn this fine before it is pulled back
+
 export class PlayScene {
-  constructor(game, { level = 0, onExit, onDone }) { Object.assign(this, { game, index: level, def: LEVELS[level], onExit, onDone, lives: 3, t: 0, paused: null, over: null, results: null, card: 210, flash: 0, trail: [], nextLife: 10000 }); }
+  constructor(game, { level = 0, from = null, onExit, onDone }) { Object.assign(this, { game, index: level, def: LEVELS[level], from, onExit, onDone, lives: 3, t: 0, paused: null, over: null, results: null, card: 210, flash: 0, trail: [], nextLife: 10000 }); }
   async load() {
-    const a = this.assets = this.game.assets; await a.loadSprites(); this.level = buildLevel(this.def); this.theme = THEMES[this.def.theme ?? 'city']; const tex = await this.theme.load(a, this.def);
-    this.art = new TerrainArt(this.level, tex); this.props = scatterProps(this.level, a, this.theme.props); const hall = this.level.hall; if (hall) this.props = this.props.filter(q => q.hang || q.x < hall.x0 + 60 || q.x > hall.x1 - 20); this.smoke = this.level.chases.length ? new Smoke() : null; const n = this.level.bottom.length; this.base = Array.from({ length: n }, (_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 50); j <= Math.min(n - 1, i + 50); j += 4) { s += this.level.bottom[j]; k++; } return s / k - 224; });
+    const a = this.assets = this.game.assets; await Promise.all([a.loadSprites(), a.heroes(this.def.cast)]); this.level = buildLevel(this.def); this.theme = THEMES[this.def.theme ?? 'city']; const tex = await this.theme.load(a, this.def);
+    this.art = new TerrainArt(this.level, tex); this.props = scatterProps(this.level, a, this.theme.props); const hall = this.level.hall; if (hall) this.props = this.props.filter(q => q.hang || q.x < hall.x0 + 60 || q.x > hall.x1 - 20); /* nothing tall where they stand at the end */ const home = this.level.things.find(q => q.type === 'home'); if (home) this.props = this.props.filter(q => q.x < home.o.stand - 34 || q.x > home.o.stand + 186 || /grass|flower|shell/.test(q.name)); this.swarm = this.level.things.some(q => q.type === 'gnat'); this.smoke = this.level.chases.length ? new Smoke(this.level.chases.some(c => c.kind === 'steam')) : null; const n = this.level.bottom.length; this.base = Array.from({ length: n }, (_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 50); j <= Math.min(n - 1, i + 50); j += 4) { s += this.level.bottom[j]; k++; } return s / k - 224; });
     this.wide = document.createElement('canvas'); this.wctx = this.wide.getContext('2d');
-    for (const m of [this.def.music, this.def.bossMusic, this.def.chaseMusic, this.def.endMusic]) if (m) this.game.audio.preloadMusic(m); this.spawn();
+    for (const m of [this.def.music, this.def.bossMusic, this.def.chaseMusic, this.def.endMusic, this.def.homeMusic]) if (m) this.game.audio.preloadMusic(m); const b = this.from && this.level.things.find(q => q.type === 'beacon' && q.o.id === this.from); this.spawn(b && { checkpoint: { id: b.o.id, x: b.x } });
   }
   enter() { this.playing = null; this.tune(1); }
   exit() { this.game.audio.stopLoops(); this.game.input.showTouch(false); }
   /** The tune for where he is: some levels have their own for a chase. */
-  tune(fade = 0.6) { const m = this.def.chaseMusic && this.w.chase ? this.def.chaseMusic : this.def.music; if (m !== this.playing) this.game.audio.music(m, { fade }); this.playing = m; }
+  tune(fade = 0.6) { const m = this.def.homeMusic && this.w.player.x < this.level.mouth ? this.def.homeMusic : this.def.chaseMusic && this.w.chase ? this.def.chaseMusic : this.def.music; if (m !== this.playing) this.game.audio.music(m, { fade }); this.playing = m; }
   name(n) { return this.theme.names[n] ?? n; }
   spawn(keep) { this.w = new World(this.def, this.level, { difficulty: this.game.settings.difficulty, viewW: this.game.view.w, checkpoint: keep?.checkpoint, carry: keep ? { time: keep.time, score: keep.score } : {} }); this.fx = new Fx(this.assets); this.trail = []; this.deadT = 0; }
   onBlur() { if (!this.paused && !this.over && !this.results && !this.w?.won) this.pause(); }
@@ -49,7 +53,7 @@ export class PlayScene {
     w.step(act); for (const e of w.events) this.event(e); w.events.length = 0; this.fx.step(); if (this.bossCard > 0) this.bossCard--; if (this.flash > 0) this.flash -= 0.08;
     // speed lines and sound of the wind
     const v = p.speed; if (v > 9 && !p.dead) this.trail.push({ x: p.x, y: p.y, a: this.pose() }); while (this.trail.length > 5 || (this.trail.length && v <= 9)) this.trail.shift();
-    audio.loop('wind', p.dead ? 0 : Math.max(0, Math.min(1, (v - 5) / 9)) * 0.6, 0.8 + v * 0.035); const fire = this.props.find(q => q.fire && Math.abs(q.x - p.x) < 180 && Math.abs(q.y - p.y) < 160); const st = w.objs.find(o => o.on); audio.loop('beam', st?.fy ? 0.8 : 0); audio.loop('tube', p.ride ? 0.8 : 0, 0.8 + (p.ride?.v || 0) * 0.02); const heat = w.chase?.heat ?? 0; audio.loop('fire', Math.max(heat * 0.9, fire ? 0.5 * (1 - Math.abs(fire.x - p.x) / 180) : 0)); if (this.smoke) audio.loop('roar', p.dead ? 0 : w.chase ? 0.25 + heat * 0.75 : 0, 0.9 + heat * 0.25); if (heat > 0.55 && this.t % 3 === 0) w.shake((heat - 0.5) * 3);
+    audio.loop('wind', p.dead ? 0 : Math.max(0, Math.min(1, (v - 5) / 9)) * 0.6, 0.8 + v * 0.035); const fire = this.props.find(q => q.fire && Math.abs(q.x - p.x) < 180 && Math.abs(q.y - p.y) < 160); const st = w.objs.find(o => o.on); audio.loop('beam', st?.fy ? 0.8 : 0); audio.loop('tube', p.ride ? 0.8 : 0, 0.8 + (p.ride?.v || 0) * 0.02); const heat = w.chase?.heat ?? 0; audio.loop('fire', Math.max(this.smoke?.steamy ? 0 : heat * 0.9, fire ? 0.5 * (1 - Math.abs(fire.x - p.x) / 180) : 0)); if (this.swarm) { const tr = w.solids.find(o => o.type === 'tram'); audio.loop('tram', tr && !p.dead && Math.abs(tr.x - p.x) < 500 ? Math.min(1, Math.abs(tr.v) / 2.3) : 0, 0.8 + Math.abs(tr?.v ?? 0) * 0.1); } if (this.smoke) audio.loop(this.smoke.steamy ? 'boil' : 'roar', p.dead ? 0 : w.chase ? 0.25 + heat * 0.75 : 0, 0.9 + heat * 0.25); if (heat > 0.55 && this.t % 3 === 0) w.shake((heat - 0.5) * 3);
     if (w.score >= this.nextLife) { this.nextLife += 10000; this.lives++; audio.sfx('oneup'); this.toast = { text: 'Extra life', t: 110 }; } if (this.toast && --this.toast.t <= 0) this.toast = null;
     this.art.prefetch(w.cam, w.viewW, p.vx || p.gs);
     if (p.dead) { if (p.dead > 100) { if (--this.lives > 0) this.respawn(); else this.gameOver(); } }
@@ -78,7 +82,7 @@ export class PlayScene {
       case 'spindash': s('spindash'); fx.add('fx.spindust', p.x - f * 6, feet, { flip: f < 0 }); this.game.input.rumble(0.3, 0.7, 120); break;
       case 'roll': s('roll'); break; case 'skid': s('skid'); fx.add('fx.dust', p.x + f * 6, feet); break;
       case 'homing': s('homing'); break; case 'airdash': s('airdash'); break;
-      case 'laser': s('laser'); fx.add('laser.muzzle', e.src === p ? p.x + Math.cos(p.ground ? p.angle : 0) * 26 * f : e.x, e.src.y - 2 + (p.crouch ? 14 : 0) + Math.sin(p.ground ? p.angle : 0) * 26 * f, { flip: f < 0 }); break;
+      case 'laser': s('laser'); fx.add('laser.muzzle', e.src === p ? p.x + Math.cos(p.ground ? p.angle : 0) * 26 * f : e.x, e.src.y - 2 + (p.crouch ? 12 : 0) + Math.sin(p.ground ? p.angle : 0) * 26 * f, { flip: f < 0 }); break;
       case 'lhit': fx.add('laser.hit', e.x, e.y); s('laserhit', { vol: 0.7 }); break;
       case 'clang': s('clang'); fx.spray(e.x, e.y, 8, CYAN); fx.add('fx.spark', e.x, e.y); break;
       case 'clink': s('hit', { vol: 0.6 }); fx.add('fx.spark', e.x, e.y); break;
@@ -108,9 +112,9 @@ export class PlayScene {
       case 'bossdown': a.sfx(this.def.boss === 'demon' ? 'roar1' : 'bossdown'); a.stopMusic(1.6); if (this.game.settings.flashes) this.flash = 0.9; this.flashC = '#d8ffff'; break;
       case 'bossintro': a.stopMusic(0.8); this.playing = null; this.bossCard = 190; break; case 'fight': a.music(this.def.bossMusic, { fade: 0.3 }); break;
       case 'win': a.music('victory', { fade: 0.2 }); this.playing = null; break;
-      case 'chase': this.tune(0.25); a.sfx('avalanche'); w.shake(7); this.toast = { text: e.chase.def.say ?? 'Run!', t: 120, size: 60, color: C.yellow }; this.game.input.rumble(0.8, 0.5, 600); break;
+      case 'chase': this.tune(0.25); a.sfx(this.smoke?.steamy ? 'steamrise' : 'avalanche'); w.shake(7); this.toast = { text: e.chase.def.say ?? 'Run!', t: 120, size: 60, color: C.yellow }; this.game.input.rumble(0.8, 0.5, 600); break;
       case 'chaseend': this.tune(1.6); break;
-      case 'burn': fx.spray(p.x, p.y, 18, FIRE, { v: 4, up: 2 }); fx.add('fx.smoke', p.x, p.y, { vy: -0.6 }); s('burn'); break;
+      case 'burn': if (this.smoke?.steamy) { fx.spray(p.x, p.y, 20, ['#ffffff', '#dadaff', '#b6b6da'], { v: 4, up: 2.4 }); fx.add('fx.smoke', p.x, p.y, { vy: -0.6 }); s('steam'); break; } fx.spray(p.x, p.y, 18, FIRE, { v: 4, up: 2 }); fx.add('fx.smoke', p.x, p.y, { vy: -0.6 }); s('burn'); break;
       case 'falling': a.sfx('falling'); break;
       case 'impact': a.sfx('impact'); if (this.game.settings.flashes) this.flash = 0.7; this.flashC = '#ffda91'; this.game.input.rumble(1, 1, 700); break;
       case 'jet': a.sfx('jet'); break;
@@ -128,6 +132,15 @@ export class PlayScene {
       case 'thud': a.sfx('thud'); this.game.input.rumble(1, 0.6, 400); for (const d of [-40, -14, 14, 40]) fx.add('fx.dust', e.x + d, e.y, { vx: d * 0.04, flip: d > 0 }); break;
       case 'subdued': this.toast = { text: 'The Keeper rests', t: 130 }; break;
       case 'ending': a.music(this.def.endMusic, { fade: 1.2 }); this.playing = null; this.flash = 0; break; case 'nod': break;
+      case 'noticed': s('keeper_hm'); this.game.input.rumble(0.3, 0.2, 260); break; case 'portallight': a.sfx('glimmer'); break; case 'glint': fx.spray(e.x, e.y, 2, ['#ffffff', '#b6ffff', '#6dc8ff', '#4891ff'], { v: 0.7, up: 0.5, g: -0.01, life: 40 }); break; case 'bows': s('keeper_hm', { rate: 0.84, vol: 0.8 }); break; case 'passes': this.toast = { text: 'The Keeper lets you pass', t: 150 }; s('swoop', { vol: 0.35 }); break;
+      case 'homecoming': this.tune(2); break;
+      case 'buzz': s('gnat_buzz', { gap: 0.4 }); break; case 'gnatwarn': s('gnat_warn', { gap: 0.05 }); break; case 'gnatdart': s('gnat_dart', { gap: 0.05 }); break;
+      case 'gnat': s('gnat_pop', { gap: 0.03, rate: 0.94 + Math.random() * 0.16 }); fx.add('gnat.burst', e.x, e.y, { flip: Math.random() < 0.5 }); fx.spray(e.x, e.y, 6, e.live ? ['#ffff91', '#ffffff', '#ffda24'] : STEEL, { v: 3, up: 1.4 }); if (e.live) fx.add('fx.spark', e.x, e.y); break;
+      case 'holoon': s('holo_on', { gap: 0.1 }); break; case 'holooff': s('holo_off', { gap: 0.1 }); break; case 'awning': s('awning'); this.game.input.rumble(0.2, 0.3, 60); break;
+      case 'hoop': s('hoop'); fx.add('hoop.flash', e.x, e.y); fx.spray(e.x, e.y, 10, CYAN, { v: 4 }); this.game.input.rumble(0.2, 0.5, 90); break;
+      case 'lockhit': s('lock_open'); fx.spray(e.x, e.y, 14, ['#ffffff', '#ff486d', '#ff9191', '#ffda91'], { v: 4, up: 1.4 }); w.shake(1.5); this.game.input.rumble(0.4, 0.5, 90); break;
+      case 'barrier': s('barrier_down'); for (let k = 10; k < e.src.hh; k += 14) fx.spray(e.x, e.y + k, 2, ['#ff91b6', '#ff486d', '#ffffff'], { v: 2.4 }); break;
+      case 'tramgo': s('tram_go'); this.toast = { text: 'All aboard', t: 90 }; break; case 'tramstop': s('tram_stop'); break; case 'wave': a.sfx('gnat_wave', { pan: e.dir * 0.9, gap: 0.3 }); break;
       case 'sizzle': s('sizzle', { vol: 0.5 }); break; case 'vent': s('vent', { vol: 0.75 }); fx.spray(e.x, e.y - 8, 7, FIRE, { v: 2.4, up: 3 }); break;
       case 'pebble': fx.spray(e.x, e.y, 2, ['#b691b6', '#916d91', '#6d486d'], { v: 0.6, up: 0, life: 60 }); break;
       case 'rockfall': s('rockfall', { vol: 0.7 }); break;
@@ -140,30 +153,30 @@ export class PlayScene {
   draw(view) {
     const { w, fx, assets: A, art } = this, G = view.px, VW = view.w, p = w.player, t = this.t / 60, st = this.game.settings;
     const sh = st.shake ? w.shakeAmt : 0, zoom = w.cam.zoom > 0.992 ? 1 : w.cam.zoom ?? 1, W = Math.ceil(VW / zoom), H = Math.ceil(224 / zoom), cam = { x: Math.round(w.cam.x - (W - VW) / 2 + (Math.random() - 0.5) * sh), y: Math.round(w.cam.y - (H - 224) * 0.55 + (Math.random() - 0.5) * sh) };
-    let g = G; if (zoom < 1) { if (this.wide.width < W || this.wide.height < H) { this.wide.width = W + 40; this.wide.height = H + 30; } g = this.wctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); }
+    let g = G; if (zoom < 1) { if (this.wide.width < W * WIDE || this.wide.height < H * WIDE) { this.wide.width = (W + 40) * WIDE; this.wide.height = (H + 30) * WIDE; } g = this.wctx; g.setTransform(WIDE, 0, 0, WIDE, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); }
     const k = Math.max(0, Math.min(this.base.length - 1.001, (cam.x + W / 2) / 64)), i = Math.floor(k), base = this.base[i] + (this.base[i + 1] - this.base[i]) * (k - i);
-    const sky = { camX: w.cam.x, camY: w.cam.y, base, along: w.cam.x / this.level.width, t, crash: w.crashT === null ? null : w.crashT / 60, heat: w.chase?.heat ?? 0, world: w, past: this.level.peak && w.cam.x > this.level.peak, after: this.level.crash && (w.crashT > IMPACT || w.crashT === null && w.cam.x > this.level.crash), layer: this.smoke && w.crashT !== null && w.crashT < SHOCK * 2 ? (k, c, W, at, hills) => this.smoke.shock(c, W, k, at, hills, (w.crashT - IMPACT) / (SHOCK - IMPACT), t) : null }; this.theme.sky(G, VW, sky);
+    const sky = { view: { x: w.cam.x - (W - VW) / 2, y: w.cam.y - (H - 224) * 0.55, zoom: VW / W }, camX: w.cam.x, camY: w.cam.y, base, along: w.cam.x / this.level.width, t, crash: w.crashT === null ? null : w.crashT / 60, heat: w.chase?.heat ?? 0, world: w, past: this.level.peak && w.cam.x > this.level.peak, after: this.level.crash && (w.crashT > IMPACT || w.crashT === null && w.cam.x > this.level.crash), layer: this.smoke && w.crashT !== null && w.crashT < SHOCK * 2 ? (k, c, W, at, hills) => this.smoke.shock(c, W, k, at, hills, (w.crashT - IMPACT) / (SHOCK - IMPACT), t) : null }; this.theme.sky(G, VW, sky);
     art.drawInteriors(g, cam, W, H); const vis = (x, y, m) => x > cam.x - m && x < cam.x + W + m && y > cam.y - m && y < cam.y + H + m;
     for (const q of this.props) if (!q.front && vis(q.x, q.y, 130)) A.draw(g, q.name, t * (A.anims[q.name]?.fps || 0) + q.ph * (A.length(q.name) > 1 ? 1 : 0), q.x - cam.x, q.y - cam.y + (q.hang ? 0 : 2), { flip: q.flip });
-    art.draw(g, cam, W, H, 'back'); art.drawBridges(g, cam, W, H, w);
+    if (this.swarm) cityBack(g, A, w, cam, W, H, t); art.draw(g, cam, W, H, 'back'); art.drawBridges(g, cam, W, H, w);
     const at = (o, n, o2) => A.draw(g, n = this.name(n), o.animT * (A.anims[n]?.fps || 8) / 60, o.x - cam.x, o.y - cam.y, o2);
     for (const o of w.objs) if (vis(o.x, o.y, 90)) this.object(g, o, cam, at);
     for (const o of w.solids) if (o.pane && vis(o.x, o.y, 140)) this.panel(g, o, cam);
-    for (const o of w.solids) if (!o.gone && !o.pane && vis(o.x, o.y, 130)) { const jig = o.jig ? Math.round(o.jig) : o.shakeT ? Math.round(Math.sin(o.shakeT * 2) * 1.5) : 0; A.draw(g, this.name(o.anim), o.animT * 0.12, o.x - cam.x + jig, o.y - cam.y + (o.box ? 28 : 0)); }
+    for (const o of w.solids) if (!o.gone && !o.pane && vis(o.x, o.y, o.w > 200 ? 260 : 210) && !(this.swarm && citySolid(g, A, o, cam, t))) { const jig = o.jig ? Math.round(o.jig) : o.shakeT ? Math.round(Math.sin(o.shakeT * 2) * 1.5) : 0; A.draw(g, this.name(o.anim), o.animT * 0.12, o.x - cam.x + jig, o.y - cam.y + (o.box ? 28 : 0)); }
     fx.draw(g, cam, 'back');
-    for (const e of w.enemies) if (!e.dead && vis(e.x, e.y, 70)) { const ground = !!e.run; A.draw(g, e.anim, e.animT * (A.anims[e.anim]?.fps || 8) / 60, e.x - cam.x, e.y - cam.y + (ground ? e.hh : 0), { flip: e.face < 0, white: e.flash > 2 }); }
+    for (const e of w.enemies) if (!e.dead && vis(e.x, e.y, 70)) { if (e.type === 'gnat') { gnat(g, A, e, cam, t); continue; } const ground = !!e.run; A.draw(g, e.anim, e.animT * (A.anims[e.anim]?.fps || 8) / 60, e.x - cam.x, e.y - cam.y + (ground ? e.hh : 0), { flip: e.face < 0, white: e.flash > 2 }); }
     for (const v of w.visits) if (!v.hidden && vis(v.x, v.y, 80)) this.wizard(g, v, cam);
-    if (w.boss && !w.boss.hidden && !w.boss.dead) this.wizard(g, w.boss, cam);
+    if (w.boss && !w.boss.hidden && !w.boss.dead) this.wizard(g, w.boss, cam); if (w.guide && vis(w.guide.x, w.guide.y, 120)) this.wizard(g, w.guide, cam);
     if (w.boss?.marks.length && this.def.boss) this.warnings(g, w.boss, cam); else if (w.boss) for (const x of w.boss.marks) A.draw(g, 'rain.mark', this.t * 0.15, x - cam.x, w.boss.floor - cam.y - 2);
     if (w.ending) for (const a of w.ending.actors) A.draw(g, a.anim, a.animT * (A.anims[a.anim]?.fps || 8) / 60, a.x - cam.x, a.y - cam.y, { flip: a.face < 0 });
-    this.player(g, cam); for (const o of w.objs) if (o.type === 'poison' && o.x - o.w / 2 < cam.x + W && o.x + o.w / 2 > cam.x && o.y < cam.y + H && o.y + o.d > cam.y) { drawPoison(g, A, o, cam, W, t, n => this.name(n)); this.bubbles(o, cam, W); } if (this.def.theme === 'cavern' && !w.ending && Math.random() < 0.005) this.game.audio.sfx('drip', { vol: 0.4 + Math.random() * 0.6, pan: Math.random() * 1.6 - 0.8, gap: 0.5 }); art.draw(g, cam, W, H, 'front');
+    this.player(g, cam); if (this.swarm) cityFront(g, A, w, cam, W, H, t); for (const o of w.objs) if (o.type === 'poison' && o.x - o.w / 2 < cam.x + W && o.x + o.w / 2 > cam.x && o.y < cam.y + H && o.y + o.d > cam.y) { drawPoison(g, A, o, cam, W, t, n => this.name(n)); this.bubbles(o, cam, W); } if ((this.def.theme === 'cavern' || this.def.theme === 'ascent' && p.x > this.level.mouth) && !w.ending && Math.random() < 0.005) this.game.audio.sfx('drip', { vol: 0.4 + Math.random() * 0.6, pan: Math.random() * 1.6 - 0.8, gap: 0.5 }); art.draw(g, cam, W, H, 'front');
     for (const q of this.props) if (q.front && vis(q.x, q.y, 60)) A.draw(g, q.name, 0, q.x - cam.x, q.y - cam.y + 4, { flip: q.flip });
     for (const s of w.pshots) A.draw(g, 'laser.beam', this.t * 0.4, s.x - cam.x, s.y - cam.y, { flip: s.face < 0, rot: s.angle });
     for (const s of w.eshots) A.draw(g, { shot: 'drone.shot', orb: 'orb.fly', big: 'orb.big', rain: 'rain.fall', bomb: 'bomb.fall', roller: 'orb.fly', shell: 'demon.shell', stal: 'c.stal' }[s.kind], s.t * 0.25, s.x - cam.x, s.y - cam.y - (s.kind === 'stal' ? 19 : 0), { flip: s.vx < 0 });
     if (p.lockOn && !p.dead && !w.won) A.draw(g, 'fx.reticle', this.t * 0.2, p.lockOn.x - cam.x, p.lockOn.y - cam.y);
-    if (this.smoke) for (const c of w.chases) this.smoke.draw(g, cam, W, H, c, t, A);
+    if (this.smoke) for (const c of w.chases) this.smoke.draw(g, cam, W, H, c, t, A, q => this.art.draw(q, cam, W, H, 'back'));
     fx.draw(g, cam); if (this.burst) { const b = this.burst, k = ++b.t / 16; if (k >= 1) this.burst = null; else { g.strokeStyle = `rgba(182,255,255,${(1 - k) * 0.9})`; g.lineWidth = 3 * (1 - k) + 0.5; g.beginPath(); g.ellipse(b.x - cam.x, b.y - cam.y, 8 + 34 * k, 14 + 56 * k, p.ground ? p.angle : 0, 0, 7); g.stroke(); } }
-    if (zoom < 1) { G.imageSmoothingEnabled = false; G.drawImage(this.wide, 0, 0, W, H, 0, 0, W * zoom, H * zoom); }
+    if (zoom < 1) { G.imageSmoothingEnabled = SOFT; G.drawImage(this.wide, 0, 0, W * WIDE, H * WIDE, 0, 0, W * zoom, H * zoom); G.imageSmoothingEnabled = false; }
     if (this.smoke && w.crashT > SHOCK - 16 && w.crashT < SHOCK + 36) this.smoke.surge(G, VW, (w.crashT - SHOCK + 16) / 52, t);
     this.theme.front?.(G, VW, sky); this.rush(G, VW, w, p); fx.drawAsh(G, w.cam, VW, t, this.theme.motes(w));
     if (this.flash > 0) { G.save(); G.globalAlpha = this.flash; G.fillStyle = this.flashC; G.fillRect(0, 0, VW, 224); G.restore(); }
@@ -188,7 +201,7 @@ export class PlayScene {
       else if (o.warn && this.t % 6 < 3) { g.fillStyle = '#ff4848'; g.fillRect(Math.round(x), Math.round(y - o.h + 12), 1, o.h - 24); }
       A.draw(g, em, 0, x, y - o.h); A.draw(g, em, 0, x, y, { sy: -1 }); return;
     }
-    if (o.type === 'poison') return;
+    if (o.type === 'poison' || this.swarm && cityThing(g, A, o, cam, this.t / 60)) return;
     if (o.steam) { const n = this.name(o.anim); A.draw(g, n, o.animT * (A.anims[n]?.fps || 12) / 60, x, y, { rot: { up: 0, down: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[o.dir] }); return; }
     if (o.type === 'stal') { const n = this.name(o.anim); if (o.state === 'fall' || o.state === 'done') A.draw(g, n + '_stub', 0, x, o.y0 - cam.y - 4); if (o.state !== 'done') A.draw(g, n, 0, x + Math.round(o.jig), y - 4); return; }
     if (o.type === 'crystal') { if (!o.off) at(o, 'crystal'); else if (o.off < 24) A.draw(g, this.name('crystal_grow'), (24 - o.off) / 6, x, y); return; }
@@ -218,7 +231,7 @@ export class PlayScene {
     A.draw(g, 'hud.life', 0, 8 + this.hx('hud.life'), 31 + this.hy('hud.life')); A.text(g, 'x ' + this.lives, 40, 37);
     const b = w.boss; if (b && b.state !== 'intro' && !b.dead && !b.down) { const x = Math.round(W / 2 - 52), y = W < 420 ? 32 : 9; A.draw(g, 'hud.bossbar', 0, x + this.hx('hud.bossbar'), y + this.hy('hud.bossbar')); g.fillStyle = '#240024'; g.fillRect(x + 4, y + 4, 116, 4); g.fillStyle = b.half ? '#ff486d' : '#48dada'; g.fillRect(x + 4, y + 4, Math.round(116 * b.hp / b.max), 4); const icon = this.def.bossIcon ?? 'hud.wizard'; A.draw(g, icon, 0, x - 20 + this.hx(icon), y - 3 + this.hy(icon)); }
   }
-  hx(n) { return this.assets.frame(n, 0)?.[4] ?? 0; } hy(n) { return this.assets.frame(n, 0)?.[5] ?? 0; }
+  hx(n) { return (this.assets.frame(n, 0)?.[4] ?? 0) * (this.assets.anims[n]?.scale ?? 1); } hy(n) { return (this.assets.frame(n, 0)?.[5] ?? 0) * (this.assets.anims[n]?.scale ?? 1); }
 
   overlay(c, view) {
     const W = view.uiW, w = this.w, big = (s, x, y, o) => drawText(c, s, x, y, { outline: C.ink, outlineWidth: 9, weight: 3, ...o });
@@ -231,6 +244,7 @@ export class PlayScene {
       c.save(); c.globalAlpha = e; panel(c, W * 0.5 - 560, 440, 1120, 170, 'rgba(12,30,44,.92)', '#48dada'); c.globalAlpha = 1; if (img) { const h = 450, iw = img.width * h / img.height; c.globalAlpha = e; c.drawImage(img, W / 2 - 700 - (1 - e) * 200, 610 - h, iw, h); } big(this.def.bossName, W / 2 + 270, 526, { size: 56, align: 'center', color: '#b8fff8', alpha: e }); c.restore(); }
     const h = this.hint(); if (h && !this.paused) { this.hintA = Math.min(1, (this.hintA || 0) + 0.06); this.hintT = h; } else this.hintA = Math.max(0, (this.hintA || 0) - 0.06);
     if (this.hintA > 0 && this.hintT && !this.results) drawText(c, this.hintT, W / 2, 676, { size: Math.min(27, 27 * (W - 40) / measureText(this.hintT, { size: 27 })), align: 'center', color: '#fff', outline: C.ink, outlineWidth: 6, alpha: this.hintA });
+    this.ask(c, W); this.alerts(c, W);
     if (this.toast) big(this.toast.text, W / 2, 250, { size: this.toast.size ?? 38, align: 'center', color: this.toast.color ?? C.teal, alpha: Math.min(1, this.toast.t / 20) });
     if (this.over) { c.fillStyle = 'rgba(4,2,10,.78)'; c.fillRect(0, 0, W, 720); big('Game over', W / 2, 280, { size: 96, align: 'center', color: C.red }); this.over.draw(c); }
     if (this.results) this.drawResults(c, W);
@@ -240,6 +254,15 @@ export class PlayScene {
   hint() {
     const { x, y } = this.w.player, P = a => promptFor(this.game, a); if (!this.game.settings.hints || this.w.boss || this.w.player.dead) return null;
     for (const [a, b, s, c = -1e9, d = 1e9] of this.def.hints ?? []) if (x > a && x < b && y > c && y < d) return s(P); return null;
+  }
+  /** Where the tram's next wave comes from: a red marker at the edge of the picture, at the height it will fly. */
+  alerts(c, W) { const tr = this.w.solids.find(o => o.type === 'tram'); if (!tr?.due.length || this.results) return; const k = 720 / 224; for (const q of tr.due) for (const up of new Set(q.y)) { const x = q.dir > 0 ? W - 46 : 46, y = (tr.y - up - this.w.cam.y) * k, on = Math.floor(q.t / 6) % 2; c.save(); c.translate(x, y); c.scale(q.dir * (on ? 1.15 : 1), on ? 1.15 : 1); c.beginPath(); c.moveTo(26, 0); c.lineTo(-20, -28); c.lineTo(-20, 28); c.closePath(); c.fillStyle = on ? '#ff3048' : '#ffda24'; c.strokeStyle = C.ink; c.lineWidth = 7; c.stroke(); c.fill(); c.restore(); drawText(c, '!', x - q.dir * 6, y + 13, { size: 36, align: 'center', color: C.ink, weight: 3 }); } }
+  /** He stands before a red lock and does not get on: says what to press, with the key or button of whatever is in his hands. */
+  ask(c, W) {
+    const w = this.w, q = !this.paused && !this.results && !w.player.dead && this.game.settings.hints ? w.ask : null; if (q) this.askQ = q.how; this.askA = Math.max(0, Math.min(1, (this.askA || 0) + (q ? 0.07 : -0.09))); if (!this.askA || !this.askQ) return;
+    const [line, parts] = ASK[this.askQ](a => promptFor(this.game, a)), size = 38, key = i => i % 2 === 1, pad = 20, gap = 16, ws = parts.map((s, i) => measureText(s, { size }) + (key(i) ? pad * 2 : 0)), all = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1), pw = Math.max(all, measureText(line, { size: 28 })) + 90, y = 168, beat = 1 + 0.05 * Math.sin(this.t * 0.16);
+    c.save(); c.globalAlpha = this.askA; panel(c, W / 2 - pw / 2, y, pw, 132, 'rgba(10,18,52,.88)', '#ff5a6e'); drawText(c, line, W / 2, y + 42, { size: 28, align: 'center', color: '#fff', outline: C.ink, outlineWidth: 6 }); let x = W / 2 - all / 2;
+    parts.forEach((s, i) => { if (key(i)) { const h = 54 * beat, kw = ws[i] * beat, cx = x + ws[i] / 2, cy = y + 88; c.beginPath(); c.roundRect(cx - kw / 2, cy - h / 2 + 5, kw, h, 11); c.fillStyle = '#7a1c34'; c.fill(); c.beginPath(); c.roundRect(cx - kw / 2, cy - h / 2, kw, h, 11); c.fillStyle = '#fff'; c.fill(); drawText(c, s, cx, cy + size * 0.35, { size, align: 'center', color: '#c81e3c', weight: 2 }); } else drawText(c, s, x, y + 88 + size * 0.35, { size, color: C.yellow, outline: C.ink, outlineWidth: 7 }); x += ws[i] + gap; }); c.restore();
   }
   drawResults(c, W) {
     const r = this.results, k = Math.min(1, r.t / 20); c.fillStyle = `rgba(6,5,16,${0.66 * k})`; c.fillRect(0, 0, W, 720); const big = (s, x, y, o) => drawText(c, s, x, y, { outline: C.ink, outlineWidth: 9, weight: 3, ...o });
