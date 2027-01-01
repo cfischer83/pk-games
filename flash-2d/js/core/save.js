@@ -9,7 +9,7 @@ export const DEFAULT_KEYS = { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], dow
 export const DEFAULT_PAD = { jump: [0], shoot: [2], homing: [1, 5, 7], pause: [9] };
 export const DEFAULTS = {
   music: 0.7, sfx: 0.85, shake: true, pixelPerfect: false, difficulty: 'normal', flashes: true, hints: true,
-  touchControls: 'auto', touchSize: 1, touchAlpha: 0.55, keys: DEFAULT_KEYS, pad: DEFAULT_PAD, rumble: true,
+  touchControls: 'auto', touchSize: 1, touchAlpha: 0.55, keys: DEFAULT_KEYS, pad: DEFAULT_PAD, rumble: true, flyBack: true,
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 

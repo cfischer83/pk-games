@@ -436,8 +436,52 @@ def portal():
     return p, None, 52
 
 
-TRACKS = dict(portal_told=portal_told, portal=portal, level3=level3, keeper=keeper, reunion=reunion, level5=level5, level4=level4, steam=steam, level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
-LOUD = dict(portal_told=-23, portal=-17, level3=-18, keeper=-16, reunion=-17.5, level5=-17, level4=-18, steam=-16.5, level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
+W = 'D4:1 A4!:2 G4:.5 F4:.5  E4:1.5 F4:.5 G4:2  F4:1 C5!:2 Bb4:.5 A4:.5  G4:3 A4:1  Bb4:1 F5!:2 E5:.5 D5:.5  C5:1.5 D5:.5 A4:2  Bb4:1.5 A4:.5 G4:1 D5:1  C#5!:3 -:1'
+W_CH = 'Dm C F C Bb F Gm A'
+W2 = 'D5:1 A5!:2 G5:.5 F5:.5  E5:1.5 F5:.5 C5:2  D5:1 F5:1 Bb5!:2  A5:3 G5:1  F5:1.5 E5:.5 D5:1 F5:1  G5!:2 E5:1 C5:1  F5:1.5 E5:.5 D5:1 E5:1  D5!:4'
+W2_CH = 'Dm C Bb F Bb C Gm Dm'
+
+
+def level6():
+    """Silver Wings: he flies. A theme of its own that keeps leaping upwards, a galloping orchestra under it, a fight in low brass, and open sky over the river."""
+    p = Piece(152, 61, 42); b = 0; low = ((0, .9), (1.5, .9), (2.5, .9), (3.5, .45)); RUN = (0, 2, 3, 4, 3, 2, 3, 4)
+    def groove(at, bars, lvl):
+        p.drum('taiko', at, bars, 'X.xxX.x.|X.xxX.xx', 45, 74 + lvl * 7); p.drum('kit', at, bars, '..x...x.', 42, 40 + lvl * 5)
+        if lvl > 1: p.drum('kit', at, bars, '....X...', 38, 58 + lvl * 7); p.drum('taiko', at, bars, '....x...|....x.xx', 52, 80)
+        if lvl > 2: p.drum('kit', at, bars, 'X..X..x.', 35, 82)
+    # off the roof and into the open
+    p.crash(0, 118); p.note('taiko', 0, 3, 36, 122); p.mel(['tpt', 'horns'], 0, 'D4!:1 A4:1 D5!:6 C5:1 D5:1 E5!:6', 98); p.pad('tbn', 0, 'Bb:8 C:8', 48, 82); p.pad('choir', 0, 'Bb:8 C:8', 62, 74); p.ost('violin', 0, 'Bb Bb C C', 62, RUN, 72, step=.25, dur=.24); p.ost('cello', 0, 'Bb Bb C C', 38, GALLOP, 84); p.pad('strings', 0, 'Bb:8 C:8', 62, 70, 4); p.bass('bass', 0, 'Bb Bb C C', 26, 88, pat=low); p.bass('tuba', 0, 'Bb Bb C C', 26, 80); groove(0, 4, 2); p.roll('kit', 14, 2, 38, 24, 112); b = 16
+    # the flying theme, horns
+    p.crash(b, 104); p.mel('horns', b, W, 98); p.mel('strings', b, 'A4:4 G4:4 A4:4 C5:4 D5:4 C5:4 D5:4 E5:4', 60, tr=12); p.ost('cello', b, W_CH, 38, GALLOP, 82); p.ost('viola', b, W_CH, 50, UP8, 66); p.bass('bass', b, W_CH, 28, 86, pat=low); groove(b, 8, 1); b += 32
+    p.crash(b, 100); p.mel(['strings', 'vlns'], b, W2, 88); p.mel('horns', b, 'F4:4 G4:4 F4:4 A4:4 D5:4 E5:4 D5:4 A4!:4', 80); p.pad('tbn', b, W2_CH, 48, 66); p.ost('violin', b, W2_CH, 62, RUN, 60); p.ost('viola', b, W2_CH, 50, GALLOP, 66); p.ost('cello', b, W2_CH, 38, GALLOP, 84); p.bass('bass', b, W2_CH, 28, 88, pat=low); p.bass('tuba', b, W2_CH, 28, 70); groove(b, 8, 2); p.roll('kit', b + 30, 2, 38, 30, 106); b += 32
+    # drones: low brass and hammering strings, trumpets call over it
+    ch = 'Dm Dm Eb Dm Fm Fm Gm A'; p.crash(b, 112)
+    for i, t in enumerate((0, 0, 1, 0, 3, 3, -7, -5)): p.mel(['tbn_st', 'brass_st'], b + i * 4, riff_for(ch.split()[i]), 92, tr=t)
+    p.ost('cello', b, ch, 38, GALLOP, 88); p.ost('viola', b, ch, 50, GALLOP, 74); p.pad('trem', b, 'Dm:8 Eb:4 Dm:4 Fm:8 Gm:4 A:4', 62, 60); p.bass('bass', b, ch, 28, 90, pat=low); p.mel('tpt', b + 4, 'A4!:.5 D5:.5 F5!:2 -:1 G5!:.5 Eb5:.5 Bb4:2 -:1 A4!:.5 D5:.5 A5!:3 Ab5!:2 F5:2 C5:1 F5:1 Ab5!:2 G5:2 Bb5:2 A5!:4', 88); groove(b, 8, 3); p.roll('timp', b + 28, 4, 45, 40, 118); b += 32
+    # between the towers: strings race up and down, his own theme in the horns
+    p.crash(b, 104); p.mel(['horns', 'tbn'], b, A, 94); p.ost('violin', b, A_CH, 62, RUN, 72, step=.25, dur=.24); p.ost('viola', b, A_CH, 50, GALLOP, 68); p.ost('cello', b, A_CH, 38, ROCK, 86); p.bass('bass', b, A_CH, 28, 88, pat=low); p.bass('tuba', b, A_CH, 28, 74); p.mel('flute', b + 16, 'D6:2 A5:2 F5:2 Bb5:2 G5:2 D6:2 C#6:4', 68); groove(b, 8, 2); b += 32
+    # the river: wide open, the warm theme with choir and harp
+    p.crash(b, 96); p.mel(['strings', 'vlns'], b, B2, 86, double=(12,)); p.mel('horns', b, 'F4:4 G4:4 A4:4 Bb4:4 A4:4 Bb4:4 G4:4 A4:4', 78); p.pad('choir', b, B2_CH, 57, 62); p.ost('harp', b, B2_CH, 50, (0, 1, 2, 3, 4, 5, 4, 2), 66, dur=1); p.ost('viola', b, B2_CH, 50, UP8, 62); p.ost('cello', b, B2_CH, 41, ROCK, 70); p.bass('bass', b, B2_CH, 29, 80); p.drum('taiko', b, 8, 'X..x..x.|X..x..xx', 45, 74); p.drum('kit', b, 8, '..x...x.', 42, 38); p.roll('timp', b + 28, 4, 45, 36, 110); b += 32
+    # closing in: a step higher every two bars
+    ch = 'Bb Bb C C Dm Dm E A'; p.crash(b, 106); p.mel(['horns', 'choir'], b, 'D4:3 F4:1 Bb4!:4 E4:3 G4:1 C5!:4 F4:3 A4:1 D5!:4 G#4:2 B4:2 C#5!:4', 88); p.ost('violin', b, ch, 62, WIDE, 70); p.ost('viola', b, ch, 50, GALLOP, 72); p.ost('cello', b, ch, 36, GALLOP, 88); p.bass('bass', b, ch, 28, 90, pat=low); p.bass('tuba', b, ch, 28, 78); groove(b, 8, 2); p.drum('kit', b + 16, 4, 'x.x.x.x.|xxxxxxxx', 38, 62); p.roll('timp', b + 24, 8, 45, 36, 122); p.roll('kit', b + 28, 4, 38, 24, 116); b += 32
+    # the flying theme with everything, a tone higher
+    e = 'Em D G D C G Am B'; e2 = 'Em D C G C D Am Em'; p.crash(b, 120); p.mel(['tpt', 'horns'], b, W, 104, tr=2); p.mel('choir', b, W, 76, tr=2); p.mel(['strings', 'vlns'], b, 'B4:4 A4:4 B4:4 D5:4 E5:4 D5:4 E5:4 F#5:4', 78, tr=12); p.pad('tbn', b, e, 48, 82); p.ost('violin', b, e, 62, WIDE, 66); p.ost('cello', b, e, 38, GALLOP, 90); p.bass('tuba', b, e, 28, 86); p.bass('bass', b, e, 28, 92, pat=low); groove(b, 8, 3); b += 32
+    p.crash(b, 116); p.mel(['strings', 'vlns'], b, W2, 94, tr=2); p.mel(['tpt', 'horns'], b, 'G4:4 A4:4 G4:4 B4:4 E5!:4 F#5:4 E5:4 B4!:4', 94); p.mel('choir', b, W2, 72, tr=-10); p.pad('tbn', b, e2, 48, 80); p.ost('violin', b, e2, 62, RUN, 64); p.ost('cello', b, e2, 38, GALLOP, 90); p.bass('tuba', b, e2, 28, 84); p.bass('bass', b, e2, 28, 92, pat=low); groove(b, 8, 3); b += 32
+    # round again
+    c = 'C C A A'; p.crash(b, 100); p.mel('horns', b, 'E4:3 G4:1 C5!:4 E5:3 D5:1 C#5!:4', 88); p.ost('cello', b, c, 38, GALLOP, 84); p.ost('viola', b, c, 50, UP8, 68); p.pad('strings', b, 'C:8 A:8', 57, 62); p.bass('bass', b, c, 28, 86, pat=low); p.drum('taiko', b, 4, 'X.xxX.x.|X.xxX.xx|X.xxX.xx|XxxxXxxx', 45, 86); p.roll('kit', b + 13, 3, 38, 24, 112); b += 16
+    return p, 16, b
+
+
+def tower():
+    """The arrival: wings hold the air, one great step on to the stones, and then the eyes go up."""
+    p = Piece(96, 62, 60); p.pad('strings', 0, 'Bb:4.4', 57, 58, 4); p.pad('oohs', 0, 'Bb:4.4', 65, 50); p.ost('harp', 0, 'Bb', 50, (5, 4, 3, 2, 1, 2, 1, 0), 60, dur=1); p.roll('timp', 2.4, 2, 38, 20, 90)
+    b = 4.4; p.crash(b, 118); p.note('taiko', b, 3, 36, 124); p.note('kit', b, 3, 35, 116); p.mel(['tbn', 'horns'], b, 'D3!:5', 96, double=(12,)); p.pad('trem', b, 'Dm:5.2', 57, 52); p.note('bass', b, 5, 26, 90); p.note('tuba', b, 5, 26, 86); p.mel('horns', b + 1.4, 'D4:.75 E4:.25 F4:.5 A4:.5 Bb4!:1.8', 76)
+    b = 9.6; p.pad('strings', b, 'Gm:2 A:4', 57, 62, 4); p.pad('choir', b, 'Gm:2 A:4', 62, 56); p.mel(['horns', 'vlns'], b, 'D5:1 E5:1 F5:1 G5:1 A5!:2.4', 84); p.roll('timp', b + 1, 5, 45, 24, 124); p.roll('kit', b + 3, 3, 38, 16, 112); p.ost('harp', b + 2, 'A', 45, (0, 1, 2, 3, 4, 5, 6, 6), 70, step=.25, dur=1.2)
+    return p, None, 16
+
+
+TRACKS = dict(level6=level6, tower=tower, portal_told=portal_told, portal=portal, level3=level3, keeper=keeper, reunion=reunion, level5=level5, level4=level4, steam=steam, level1=level1, level2=level2, chase=chase, menu=menu, story_peace=story_peace, story_dark=story_dark, story_hope=story_hope, boss=boss, victory=victory, gameover=gameover)
+LOUD = dict(level6=-16.5, tower=-17.5, portal_told=-23, portal=-17, level3=-18, keeper=-16, reunion=-17.5, level5=-17, level4=-18, steam=-16.5, level1=-17, level2=-17, chase=-16.5, boss=-16, menu=-18, story_peace=-19, story_dark=-18, story_hope=-16.5, victory=-16, gameover=-20)
 
 
 def join_loop(raw, start, body, fade=.4, early=.12):

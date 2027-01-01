@@ -23,7 +23,7 @@ export class TitleScene {
   }
   levels() {
     const g = this.game, pr = g.save.progress, f = v => { const s = Math.floor(v / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    this.mode = 'levels'; this.list = new List(g, [...LEVELS.map((L, i) => { const open = i <= pr.unlocked, b = pr.best[L.id]; return { label: open ? `${L.number}. ${L.name}` : `${L.number}. Locked`, dim: !open, ok: () => g.go(() => SCENES.level(g, i)), note: b ? `Best score ${b.score}   Best time ${f(b.time)}` : 'Not finished yet' }; }), { label: 'Back', ok: () => this.main(1) }], { x: this.menuX(), y: 400, step: 60, size: 32, width: 560, onBack: () => this.main(1) }); if (this.fine) this.list.noteColor = '#fff';
+    this.mode = 'levels'; this.list = new List(g, [...LEVELS.map((L, i) => { const open = i <= pr.unlocked, b = pr.best[L.id]; return { label: open ? `${L.number}. ${L.name}` : `${L.number}. Locked`, dim: !open, ok: () => g.go(() => SCENES.level(g, i)), note: b ? `Best score ${b.score}   Best time ${f(b.time)}` : 'Not finished yet' }; }), { label: 'Back', ok: () => this.main(1) }], { x: this.menuX(), y: 348, step: 54, size: 32, width: 560, onBack: () => this.main(1) }); if (this.fine) this.list.noteColor = '#fff';
   }
   menuX() { return Math.max(300, this.game.view.uiW * 0.29); }
   step() {
@@ -52,8 +52,8 @@ export class TitleScene {
   drawHelp(c, U) {
     c.fillStyle = 'rgba(6,5,16,.84)'; c.fillRect(0, 0, U, 720); const P = a => promptFor(this.game, a), x = U / 2, touch = this.game.input.device === 'touch', pad = this.game.input.device === 'gamepad'; drawText(c, 'How to play', x, 104, { size: 60, align: 'center', color: C.blue, outline: C.ink, outlineWidth: 10, weight: 3 });
     const fit = (s, X, y, size, max, o) => { const w = measureText(s, { size }); drawText(c, s, X, y, { size: w > max ? size * max / w : size, ...o }); };
-    const rows = [['Move', touch ? 'STICK' : pad ? 'LEFT STICK' : 'ARROWS or WASD', 'Hold a direction to build up speed'], ['Jump', P('jump'), 'Press again in the air for a double jump'], ['Roll', P('down'), 'While running. Rolling breaks most drones'], ['Spin dash', `${P('down')} + ${P('jump')}`, 'Hold down, tap jump to charge, let go'], ['Homing dash', P('homing'), 'In the air. Hits a drone in range, or goes where you point'], ['Laser', P('shoot'), 'Fires the way Flash is facing']];
-    rows.forEach(([a, k, d], i) => { const y = 186 + i * 64; drawText(c, a, x - 500, y, { size: 32, color: C.yellow, weight: 2 }); drawText(c, k, x - 130, y, { size: 26, color: '#fff', align: 'center' }); fit(d, x + 30, y, 23, Math.min(500, U / 2 - 50), { color: C.dim }); });
+    const rows = [['Move', touch ? 'STICK' : pad ? 'LEFT STICK' : 'ARROWS or WASD', 'Hold a direction to build up speed'], ['Jump', P('jump'), 'Press again in the air for a double jump'], ['Roll', P('down'), 'While running. Rolling breaks most drones'], ['Spin dash', `${P('down')} + ${P('jump')}`, 'Hold down, tap jump to charge, let go'], ['Homing dash', P('homing'), 'In the air. Hits a drone in range, or goes where you point'], ['Laser', P('shoot'), 'Fires the way Flash is facing'], ['Flying', `${P('jump')},  ${P('homing')}`, 'Level 6. Hold the first to fire. The second rolls']];
+    rows.forEach(([a, k, d], i) => { const y = 178 + i * 58; drawText(c, a, x - 500, y, { size: 32, color: C.yellow, weight: 2 }); drawText(c, k, x - 130, y, { size: 26, color: '#fff', align: 'center' }); fit(d, x + 30, y, 23, Math.min(500, U / 2 - 50), { color: C.dim }); });
     drawText(c, 'Bolts protect you. With none left, a hit costs a life.', x, 588, { size: 26, align: 'center', color: C.teal }); drawText(c, 'Shields stop a spin. Go over them. Leave a mine alone while it sparks.', x, 628, { size: 26, align: 'center', color: C.teal }); drawText(c, `${P('confirm')} to go back`, x, 686, { size: 24, align: 'center', color: C.text });
   }
 }

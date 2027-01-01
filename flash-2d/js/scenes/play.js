@@ -19,12 +19,13 @@ const FIRE = ['#fff2a0', '#ffb624', '#ff6d00', '#b62400'], STEEL = ['#dadada', '
 const WIDE = FINE, SOFT = true;      // the picture is drawn this fine before it is pulled back
 
 export class PlayScene {
-  constructor(game, { level = 0, from = null, onExit, onDone }) { Object.assign(this, { game, index: level, def: LEVELS[level], from, onExit, onDone, lives: 3, t: 0, paused: null, over: null, results: null, card: 210, flash: 0, trail: [], nextLife: 10000 }); }
+  constructor(game, { level = 0, from = null, onExit, onDone, onFly }) { Object.assign(this, { game, index: level, def: LEVELS[level], from, onExit, onDone, onFly, lives: 3, t: 0, paused: null, over: null, results: null, card: 210, flash: 0, trail: [], nextLife: 10000 }); }
   async load() {
     const a = this.assets = this.game.assets; await Promise.all([a.loadSprites(), a.heroes(this.def.cast)]); this.level = buildLevel(this.def); this.theme = THEMES[this.def.theme ?? 'city']; const tex = await this.theme.load(a, this.def);
-    this.art = new TerrainArt(this.level, tex); this.props = scatterProps(this.level, a, this.theme.props); const hall = this.level.hall; if (hall) this.props = this.props.filter(q => q.hang || q.x < hall.x0 + 60 || q.x > hall.x1 - 20); /* nothing tall where they stand at the end */ const home = this.level.things.find(q => q.type === 'home'); if (home) this.props = this.props.filter(q => q.x < home.o.stand - 34 || q.x > home.o.stand + 186 || /grass|flower|shell/.test(q.name)); this.swarm = this.level.things.some(q => q.type === 'gnat'); this.smoke = this.level.chases.length ? new Smoke(this.level.chases.some(c => c.kind === 'steam')) : null; const n = this.level.bottom.length; this.base = Array.from({ length: n }, (_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 50); j <= Math.min(n - 1, i + 50); j += 4) { s += this.level.bottom[j]; k++; } return s / k - 224; });
+    this.art = new TerrainArt(this.level, tex); this.props = scatterProps(this.level, a, this.theme.props); const hall = this.level.hall; if (hall) this.props = this.props.filter(q => q.hang || q.x < hall.x0 + 60 || q.x > hall.x1 - 20); /* nothing tall where they stand at the end */ const home = this.level.things.find(q => q.type === 'home'); if (home) this.props = this.props.filter(q => q.x < home.o.stand - 34 || q.x > home.o.stand + 186 || /grass|flower|shell/.test(q.name)); const pad = this.level.things.find(q => q.type === 'pad'); if (pad) this.props = this.props.filter(q => q.x < pad.x - 90 || q.x > pad.x + 130); if (this.def.suit) this.props = this.props.filter(q => q.x < 60 || q.x > 330); this.swarm = this.level.things.some(q => q.type === 'gnat'); this.smoke = this.level.chases.length ? new Smoke(this.level.chases.some(c => c.kind === 'steam')) : null; const n = this.level.bottom.length; this.base = Array.from({ length: n }, (_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 50); j <= Math.min(n - 1, i + 50); j += 4) { s += this.level.bottom[j]; k++; } return s / k - 224; });
     this.wide = document.createElement('canvas'); this.wctx = this.wide.getContext('2d');
-    for (const m of [this.def.music, this.def.bossMusic, this.def.chaseMusic, this.def.endMusic, this.def.homeMusic]) if (m) this.game.audio.preloadMusic(m); const b = this.from && this.level.things.find(q => q.type === 'beacon' && q.o.id === this.from); this.spawn(b && { checkpoint: { id: b.o.id, x: b.x } });
+    if (this.def.flight) { const { prepareFlight } = await import('./flight.js'); await prepareFlight(this.game, this.def.flight).catch(e => console.error('the flight cannot be shown', e)); }      // ready before he runs, so that the change-over has no wait
+    for (const m of [this.def.flightMusic, this.def.music, this.def.bossMusic, this.def.chaseMusic, this.def.endMusic, this.def.homeMusic]) if (m) this.game.audio.preloadMusic(m); const b = this.from && this.level.things.find(q => q.type === 'beacon' && q.o.id === this.from); this.spawn(b && { checkpoint: { id: b.o.id, x: b.x } });
   }
   enter() { this.playing = null; this.tune(1); }
   exit() { this.game.audio.stopLoops(); this.game.input.showTouch(false); }
@@ -42,11 +43,7 @@ export class PlayScene {
 
   step() {
     const g = this.game, { input, audio } = g; this.t++; input.showTouch(!this.paused && !this.over && !this.results && !this.w?.ending);
-    if (this.options) { this.options.step(); return; }
-    if (this.paused) { if (input.pressed('pause') && this.pausedFor > 5 && !input.pressed('back')) { this.paused.onBack(); return; } this.pausedFor = (this.pausedFor || 0) + 1; this.paused.x = g.view.uiW / 2; this.paused.update(); return; } this.pausedFor = 0;
-    if (this.over) { this.over.x = g.view.uiW / 2; this.over.update(); return; }
-    if (this.results) { this.stepResults(); return; }
-    if (this.wait > 0) this.wait--; else if (input.pressed('pause') && !this.w.player.dead && !this.w.won) { this.pause(); return; }
+    if (this.menus()) return;
     const w = this.w, p = w.player, h = input.held; w.viewW = g.view.w; if (this.card > 0) this.card--;
     const act = this.wait > 0 || this.card > 150 ? {} : { left: h.left, right: h.right, up: h.up, down: h.down, jump: h.jump, homing: h.homing, shoot: h.shoot }; if (act.left && act.right) act.left = act.right = false;
     if (w.boss?.state === 'intro' && w.boss.t > 45 && w.boss.t < 185 && input.pressed('jump')) w.boss.t = 185;
@@ -58,6 +55,14 @@ export class PlayScene {
     this.art.prefetch(w.cam, w.viewW, p.vx || p.gs);
     if (p.dead) { if (p.dead > 100) { if (--this.lives > 0) this.respawn(); else this.gameOver(); } }
     if (w.won === 170) this.finish();
+  }
+  /** Pause, options, game over and results. True while one of them has the controls. */
+  menus() {
+    const g = this.game, { input } = g; if (this.options) { this.options.step(); return true; }
+    if (this.paused) { if (input.pressed('pause') && this.pausedFor > 5 && !input.pressed('back')) { this.paused.onBack(); return true; } this.pausedFor = (this.pausedFor || 0) + 1; this.paused.x = g.view.uiW / 2; this.paused.update(); return true; } this.pausedFor = 0;
+    if (this.over) { this.over.x = g.view.uiW / 2; this.over.update(); return true; }
+    if (this.results) { this.stepResults(); return true; }
+    if (this.wait > 0) this.wait--; else if (input.pressed('pause') && !this.w.player.dead && !this.w.won) { this.pause(); return true; } return false;
   }
   gameOver() {
     const g = this.game; g.audio.stopLoops(); g.audio.music('gameover', { fade: 0.4 }); this.playing = null; const w = this.w;
@@ -72,7 +77,7 @@ export class PlayScene {
 
   // ---- what happened this step ----------------------------------------------------------
   event(e) {
-    const { fx, w } = this, a = this.game.audio, p = w.player, f = p.face, pan = (e.x - w.cam.x - w.viewW / 2) / w.viewW * 1.2, s = (n, o = {}) => a.sfx(n, { pan, ...o }); if (Math.abs(pan) > 1.3 && !['beacon', 'win', 'say', 'bossintro', 'chase', 'chaseend', 'subdued', 'ending', 'impact', 'falling', 'jet', 'shock'].includes(e.type)) return; const feet = p.y + p.h;
+    const { fx, w } = this, a = this.game.audio, p = w.player, f = p.face, pan = (e.x - w.cam.x - w.viewW / 2) / w.viewW * 1.2, s = (n, o = {}) => a.sfx(n, { pan, ...o }); if (Math.abs(pan) > 1.3 && !['beacon', 'win', 'say', 'bossintro', 'chase', 'chaseend', 'subdued', 'ending', 'suitup', 'suited', 'wingsout', 'liftoff', 'away', 'fly', 'impact', 'falling', 'jet', 'shock'].includes(e.type)) return; const feet = p.y + p.h;
     switch (e.type) {
       case 'jump': s('jump'); fx.add('fx.dust', p.x, feet, { flip: f < 0 }); break;
       case 'double': s('double'); fx.add('fx.jumpring', p.x, feet); break;
@@ -134,6 +139,9 @@ export class PlayScene {
       case 'ending': a.music(this.def.endMusic, { fade: 1.2 }); this.playing = null; this.flash = 0; break; case 'nod': break;
       case 'noticed': s('keeper_hm'); this.game.input.rumble(0.3, 0.2, 260); break; case 'portallight': a.sfx('glimmer'); break; case 'glint': fx.spray(e.x, e.y, 2, ['#ffffff', '#b6ffff', '#6dc8ff', '#4891ff'], { v: 0.7, up: 0.5, g: -0.01, life: 40 }); break; case 'bows': s('keeper_hm', { rate: 0.84, vol: 0.8 }); break; case 'passes': this.toast = { text: 'The Keeper lets you pass', t: 150 }; s('swoop', { vol: 0.35 }); break;
       case 'homecoming': this.tune(2); break;
+      case 'suitup': a.sfx('armor'); this.game.input.rumble(0.3, 0.5, 900); break; case 'suited': a.sfx('armored'); if (this.game.settings.flashes) this.flash = 0.7; this.flashC = '#d8ffff'; fx.spray(p.x, p.y, 26, CYAN, { v: 5, up: 1.6 }); fx.add('fx.teleport', p.x, p.y); this.game.input.rumble(0.8, 0.8, 200); break;
+      case 'wings': s('wingsnap', { vol: 0.55 }); break; case 'wingsout': a.sfx('wings'); this.game.input.rumble(0.3, 0.4, 400); break; case 'liftoff': a.sfx('liftoff'); a.duckMusic(0.5, 1.4); for (const d2 of [-34, -14, 14, 34]) fx.add('fx.dust', p.x + d2, feet, { vx: d2 * 0.06, flip: d2 > 0 }); break; case 'away': a.sfx('jet'); this.burst = { x: p.x, y: p.y, t: 0 }; for (const d2 of [-40, -16, 16, 40]) fx.add('fx.dust', p.x + d2, this.w.ending.floor + 20, { vx: d2 * 0.08, flip: d2 > 0 }); this.game.input.rumble(0.9, 0.7, 500); break;
+      case 'fly': this.onFly?.({ time: w.time, score: w.score, lives: this.lives }); break;
       case 'buzz': s('gnat_buzz', { gap: 0.4 }); break; case 'gnatwarn': s('gnat_warn', { gap: 0.05 }); break; case 'gnatdart': s('gnat_dart', { gap: 0.05 }); break;
       case 'gnat': s('gnat_pop', { gap: 0.03, rate: 0.94 + Math.random() * 0.16 }); fx.add('gnat.burst', e.x, e.y, { flip: Math.random() < 0.5 }); fx.spray(e.x, e.y, 6, e.live ? ['#ffff91', '#ffffff', '#ffda24'] : STEEL, { v: 3, up: 1.4 }); if (e.live) fx.add('fx.spark', e.x, e.y); break;
       case 'holoon': s('holo_on', { gap: 0.1 }); break; case 'holooff': s('holo_off', { gap: 0.1 }); break; case 'awning': s('awning'); this.game.input.rumble(0.2, 0.3, 60); break;
@@ -149,7 +157,7 @@ export class PlayScene {
   }
 
   // ---- drawing ----------------------------------------------------------------------------
-  pose() { const p = this.w.player, E = this.w.ending; if (E) return { n: E.flash.n, t: E.flash.t * (this.assets.anims[E.flash.n]?.fps || 8) / 60, f: p.face, r: 0 }; return { n: 'flash.' + (this.w.won > 30 && p.ground ? 'victory' : p.anim), t: p.animT, f: p.face, r: p.ground && !p.ball && !p.charging ? p.angle : p.ground ? 0 : p.angle }; }
+  pose() { const p = this.w.player, E = this.w.ending, d = this.w.dress; if (d) { const q = d.pose(p); return { n: q.n, t: q.time === undefined ? q.t : q.time * (this.assets.anims[q.n]?.fps || 8) / 60, f: p.face, r: 0 }; } if (E) return { n: E.flash.n, t: E.flash.t * (this.assets.anims[E.flash.n]?.fps || 8) / 60, f: p.face, r: 0 }; return { n: 'flash.' + (p.suit ? 'a_' : '') + (this.w.won > 30 && p.ground ? 'victory' : p.anim), t: p.animT, f: p.face, r: p.ground && !p.ball && !p.charging ? p.angle : p.ground ? 0 : p.angle }; }
   draw(view) {
     const { w, fx, assets: A, art } = this, G = view.px, VW = view.w, p = w.player, t = this.t / 60, st = this.game.settings;
     const sh = st.shake ? w.shakeAmt : 0, zoom = w.cam.zoom > 0.992 ? 1 : w.cam.zoom ?? 1, W = Math.ceil(VW / zoom), H = Math.ceil(224 / zoom), cam = { x: Math.round(w.cam.x - (W - VW) / 2 + (Math.random() - 0.5) * sh), y: Math.round(w.cam.y - (H - 224) * 0.55 + (Math.random() - 0.5) * sh) };
@@ -180,7 +188,7 @@ export class PlayScene {
     if (this.smoke && w.crashT > SHOCK - 16 && w.crashT < SHOCK + 36) this.smoke.surge(G, VW, (w.crashT - SHOCK + 16) / 52, t);
     this.theme.front?.(G, VW, sky); this.rush(G, VW, w, p); fx.drawAsh(G, w.cam, VW, t, this.theme.motes(w));
     if (this.flash > 0) { G.save(); G.globalAlpha = this.flash; G.fillStyle = this.flashC; G.fillRect(0, 0, VW, 224); G.restore(); }
-    this.hud(G, VW); this.overlay(view.beginUI(), view);
+    if (w.dress) this.closer(G, VW, w.dress.close); this.hud(G, VW); this.overlay(view.beginUI(), view);
   }
   /** Things rushing past the lens at speed: dark shapes close to us, streaks of light. */
   rush(g, W, w, p) {
@@ -220,12 +228,20 @@ export class PlayScene {
     A.draw(g, n, f, v.x - cam.x, v.y - cam.y, { flip: v.face < 0, white: v.flash > 4 }); if (v.vulnerable && this.t % 40 < 28) A.text(g, '!', v.x - cam.x, v.y - cam.y - 48, { font: 'big', align: 'center' });
   }
   player(g, cam) {
-    const p = this.w.player, A = this.assets; if (p.dead) { A.draw(g, 'flash.dead', 0, p.x - cam.x, p.y - cam.y); return; }
+    const p = this.w.player, A = this.assets; if (p.dead) { A.draw(g, p.suit ? 'flash.a_dead' : 'flash.dead', 0, p.x - cam.x, p.y - cam.y); return; } this.suitLight(g, p.x - cam.x, p.y - cam.y, false);
     this.trail.forEach((q, i) => A.draw(g, q.a.n, q.a.t, q.x - cam.x, q.y - cam.y, { flip: q.a.f < 0, rot: q.a.r, alpha: (p.over ? 0.1 : 0.07) + i * 0.06, white: p.over > 0 && i % 2 === 0 }));
     if (p.invuln > 0 && p.invuln < 1000 && !p.hurtT && Math.floor(p.invuln / 4) % 2) return; const a = this.pose(); A.draw(g, a.n, a.t, p.x - cam.x, p.y - cam.y, { flip: a.f < 0, rot: a.r });
   }
+  /** The light in which his armor appears, and the lights of the pad he takes off from. */
+  suitLight(g, x, y) {
+    const w = this.w, d = w.dress, t = this.t; if (w.pad) { const X = Math.round(w.pad.x - w.player.x + x), Y = Math.round((w.terrain.floorBelow(w.pad.x, w.pad.y - 40)?.y ?? w.pad.y) - w.player.y + y); if (X > -120 && X < 620) for (let i = -4; i <= 4; i++) { const on = Math.floor(t / 7) % 5 === 4 - Math.abs(i); g.fillStyle = '#24246d'; g.fillRect(X + i * 17 - 5, Y - 3, 10, 3); g.fillStyle = on ? '#ffffff' : '#48dada'; g.fillRect(X + i * 17 - 4, Y - 3, 8, 2); if (on) { g.globalAlpha = 0.35; g.fillStyle = '#91ffff'; g.fillRect(X + i * 17 - 4, Y - 16, 8, 13); g.globalAlpha = 1; } } }
+    const k = d?.glow ?? 0; if (k <= 0) return; g.save(); g.globalAlpha = 0.42 * k; g.fillStyle = '#120a3a'; g.fillRect(0, 0, 900, 500); for (const [r, a, c] of [[62, 0.20, '#4891ff'], [44, 0.30, '#48dada'], [28, 0.45, '#b6ffff']]) { g.globalAlpha = a * k * (0.85 + 0.15 * Math.sin(t * 0.5 + r)); g.fillStyle = c; g.fillRect(Math.round(x - r / 2), 0, r, Math.round(y + 20)); }
+    g.globalAlpha = 0.8 * k; for (let i = 0; i < 16; i++) { const h = Math.abs(Math.sin(i * 91.7) * 43758.5) % 1, s = 1.6 + h * 2.6, q = (t * s + h * 260) % 170; g.fillStyle = i % 3 ? '#b6ffff' : '#ffffff'; g.fillRect(Math.round(x - 34 + h * 68), Math.round(y + 20 - q), 1, 5 + Math.round(h * 12)); } g.globalAlpha = 0.9 * k; g.strokeStyle = '#91ffff'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { const q = (t * 0.022 + i / 2) % 1; g.globalAlpha = (1 - q) * k; g.beginPath(); g.ellipse(x, y + 19, 12 + q * 58, 3 + q * 10, 0, 0, 7); g.stroke(); } g.restore();
+  }
+  /** A closer look: the picture round him, enlarged. */
+  closer(G, VW, k) { if (k <= 0.01) return; const w = this.w, z = 1 + k * k * (3 - 2 * k) * 0.95, W = VW / z, H = 224 / z, x = Math.max(0, Math.min(VW - W, w.player.x - w.cam.x - W / 2)), y = Math.max(0, Math.min(224 - H, w.player.y - w.cam.y - H * 0.56)), c = this.near ??= document.createElement('canvas'), P = G.canvas; if (c.width !== P.width || c.height !== P.height) { c.width = P.width; c.height = P.height; } const n = c.getContext('2d'); n.drawImage(P, 0, 0); G.drawImage(c, x * FINE, y * FINE, W * FINE, H * FINE, 0, 0, VW, 224); }
   hud(g, W) {
-    const A = this.assets, w = this.w; if (this.results || w.ending) return; const pop = this.hudPop > 0 ? this.hudPop-- : 0, sx = this.hudShake > 0 ? (this.hudShake--, Math.round((Math.random() - 0.5) * 4)) : 0;
+    const A = this.assets, w = this.w; if (this.results || w.ending || w.dress) return; const pop = this.hudPop > 0 ? this.hudPop-- : 0, sx = this.hudShake > 0 ? (this.hudShake--, Math.round((Math.random() - 0.5) * 4)) : 0;
     for (let i = 0; i < 3; i++) A.draw(g, i < w.player.bolts ? 'hud.bolt' : 'hud.bolt_empty', 0, 8 + i * 19 + sx + this.hx('hud.bolt'), 8 + this.hy('hud.bolt') - (pop && i === w.player.bolts - 1 ? 2 : 0));
     A.text(g, 'Score', 74, 8); A.text(g, String(w.score), 106, 8); A.text(g, 'Time', 74, 19); A.text(g, time(w.time), 106, 19);
     A.draw(g, 'hud.life', 0, 8 + this.hx('hud.life'), 31 + this.hy('hud.life')); A.text(g, 'x ' + this.lives, 40, 37);

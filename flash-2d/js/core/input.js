@@ -10,9 +10,9 @@ export class Input {
     this.settings = settings; this.view = view;
     this.keys = new Set(); this.taps = new Set();
     this.touchHeld = new Set(); this.touchTaps = new Set(); this.stick = { x: 0, y: 0 };
-    this.held = {}; this.prev = {}; this.repeat = {};
+    this.held = {}; this.prev = {}; this.repeat = {}; this.axis = { x: 0, y: 0 };      // axis: steering for the flight, -1 to 1, up is plus
     this.capture = null;              // set by the rebind screen: receives the next key or pad button
-    this.pointer = { x: 0, y: 0, moved: false, clicked: false, down: false };
+    this.pointer = { x: 0, y: 0, moved: false, clicked: false, down: false, released: false, wheel: 0 };      // wheel: how far it was turned this step, in screen units
     this.device = 'keyboard'; this.padName = ''; this.pad = null; this.padPrev = [];
     this.anyPressed = false; this._any = false; this.lastDown = {}; this.still = new Set();
     addEventListener('keydown', e => {
@@ -33,7 +33,8 @@ export class Input {
       if (e.target.closest?.('#touch button, #stick') && !document.getElementById('touch').hidden) return;
       at(e); this.pointer.clicked = true; this.pointer.down = true; this._any = true;
     });
-    addEventListener('pointerup', () => { this.pointer.down = false; });
+    addEventListener('pointerup', () => { this.pointer.down = false; this.pointer.released = true; });
+    addEventListener('wheel', e => { this.pointer.wheel += e.deltaMode ? e.deltaY * 40 : e.deltaY; }, { passive: true });
     addEventListener('pointercancel', () => { this.pointer.down = false; });
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('gamepadconnected', e => { this.padName = e.gamepad.id; });
@@ -50,19 +51,21 @@ export class Input {
       b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
     }
     const zone = document.getElementById('stick'), knob = zone.querySelector('i');
-    let id = null;
+    let id = null, from = null;
     const move = e => {
       if (e.pointerId !== id) return;
       const r = knob.getBoundingClientRect(), R = r.width / 2;
-      let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+      let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; if (from) { x *= 1.35; y *= 1.35; }
       const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
       this.stick.x = x; this.stick.y = y;
       knob.style.setProperty('--sx', x * R * .6); knob.style.setProperty('--sy', y * R * .6);
     };
-    const end = e => { if (e.pointerId !== id) return; id = null; this.stick.x = this.stick.y = 0; knob.style.setProperty('--sx', 0); knob.style.setProperty('--sy', 0); };
-    zone.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; zone.setPointerCapture(id); this.device = 'touch'; move(e); });
+    const end = e => { if (e.pointerId !== id) return; id = null; from = null; knob.style.translate = ''; this.stick.x = this.stick.y = 0; knob.style.setProperty('--sx', 0); knob.style.setProperty('--sy', 0); };
+    zone.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; zone.setPointerCapture(id); this.device = 'touch'; if (this.flight) { const r = knob.getBoundingClientRect(); from = true; knob.style.translate = `${e.clientX - r.left - r.width / 2}px ${e.clientY - r.top - r.height / 2}px`; } move(e); });
     zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
   }
+  /** In the flight the touch buttons are Fire and Roll, and the stick starts wherever the thumb comes down. */
+  flying(on) { this.flight = on; this.touchRoot.classList.toggle('flight', on); for (const [a, was, now] of [['jump', 'Jump', 'Fire'], ['homing', 'Dash', 'Roll']]) this.touchRoot.querySelector(`[data-action=${a}]`).textContent = on ? now : was; }
   /** Show or hide the on-screen controls (only during play). */
   showTouch(playing) {
     const m = this.settings.touchControls, coarse = matchMedia('(pointer: coarse)').matches;
@@ -84,6 +87,8 @@ export class Input {
     this.padPrev = b;
     const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, dead = 0.38, map = this.settings.pad;
     if (Math.hypot(ax, ay) > dead) this.device = 'gamepad';
+    // for flying: how far the stick is pushed, not only which way
+    const m = Math.hypot(ax, ay), k = m > 0.14 ? Math.min(1, (m - 0.14) / 0.76) / m : 0, dx = (b[15] ? 1 : 0) - (b[14] ? 1 : 0), dy = (b[12] ? 1 : 0) - (b[13] ? 1 : 0); if (dx || dy) this.axis = { x: dx, y: dy }; else if (k) this.axis = { x: ax * k, y: -ay * k };
     now.left ||= b[14] || ax < -dead; now.right ||= b[15] || ax > dead;
     now.up ||= b[12] || ay < -0.55; now.down ||= b[13] || ay > 0.55;
     for (const a in map) if (map[a].some(i => b[i])) now[a] = true;
@@ -101,13 +106,14 @@ export class Input {
     if (s.y < -0.6) now.up = true; if (s.y > 0.55) now.down = true;
     for (const a of this.touchHeld) now[a] = true;
     for (const a of this.touchTaps) now[a] = true;
+    this.axis = { x: (now.right ? 1 : 0) - (now.left ? 1 : 0), y: (now.up ? 1 : 0) - (now.down ? 1 : 0) }; if (Math.hypot(s.x, s.y) > 0.12) this.axis = { x: s.x, y: -s.y };
     this.pollPad(now);
     this.taps.clear(); this.touchTaps.clear();
     this.prev = this.held; this.held = now;
     for (const d of ['left', 'right', 'up', 'down']) this.repeat[d] = now[d] ? (this.repeat[d] || 0) + 1 : 0;
     this.anyPressed = this._any; this._any = false;
   }
-  endFrame() { this.pointer.clicked = false; this.pointer.moved = false; }
+  endFrame() { this.pointer.clicked = this.pointer.moved = this.pointer.released = false; this.pointer.wheel = 0; }
   is(a) { return !!this.held[a]; }
   pressed(a) { return !!this.held[a] && !this.prev[a]; }
   /** Menu navigation: true on press and then repeating while held. */

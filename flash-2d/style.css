@@ -24,3 +24,8 @@ html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavi
 #t-pause { position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 14px); width: 44px; height: 40px;
   border: 2px solid #cfe9f2; border-radius: 9px; background: rgba(20,30,50,.55); }
 #t-pause i { display: inline-block; width: 5px; height: 16px; margin: 0 2px; background: #eefaff; }
+/* Flying (level 6): two buttons, a big one to fire and one to roll */
+#touch.flight [data-action=shoot] { display: none; }
+#touch.flight #stick { width: 55%; height: 100%; }
+#touch.flight [data-action=jump] { width: calc(124px * var(--touch-size, 1)); height: calc(124px * var(--touch-size, 1)); border-color: #7ff0ff; font-size: 16px; }
+#touch.flight [data-action=homing] { left: auto; right: calc(118px * var(--touch-size, 1)); bottom: calc(76px * var(--touch-size, 1)); width: calc(88px * var(--touch-size, 1)); height: calc(88px * var(--touch-size, 1)); border-color: #ffd84a; }

@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
   for (const t of times) {
     const url = await js(`(async () => { await __to(${Math.round(t * 60)}); game.draw();
       const v = game.view, c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; const x = c.getContext('2d'), r = v.rect;
-      x.fillRect(0, 0, ${W}, ${H}); x.imageSmoothingEnabled = false; x.drawImage(v.pix, r.left, r.top, r.w, r.h); if (getComputedStyle(v.film).display !== 'none') x.drawImage(v.film, r.left, r.top, r.w, r.h);
+      x.fillRect(0, 0, ${W}, ${H}); x.imageSmoothingEnabled = false; x.drawImage(v.pix, r.left, r.top, r.w, r.h); if (!v.world.hidden) { x.imageSmoothingEnabled = true; x.drawImage(v.world, r.left, r.top, r.w, r.h); x.imageSmoothingEnabled = false; } if (getComputedStyle(v.film).display !== 'none') x.drawImage(v.film, r.left, r.top, r.w, r.h);
       x.imageSmoothingEnabled = true; x.drawImage(v.uiCanvas, r.left, r.top, r.w, r.h); return c.toDataURL('image/png'); })()`);
     const f = `${out}_${t}.png`; fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64')); console.log('saved', f);
   }

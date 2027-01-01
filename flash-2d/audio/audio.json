@@ -77,6 +77,14 @@
    "file": "music/level5.mp3",
    "loopStart": 9.956522,
    "loopEnd": 100.391306
+  },
+  "level6": {
+   "file": "music/level6.mp3",
+   "loopStart": 9.315789,
+   "loopEnd": 116.684202
+  },
+  "tower": {
+   "file": "music/tower.mp3"
   }
  },
  "sfx": {
@@ -439,6 +447,39 @@
   },
   "gnat_wave": {
    "file": "sfx/gnat_wave.wav"
+  },
+  "armor": {
+   "file": "sfx/armor.mp3"
+  },
+  "armored": {
+   "file": "sfx/armored.mp3"
+  },
+  "wings": {
+   "file": "sfx/wings.mp3"
+  },
+  "wingsnap": {
+   "file": "sfx/wingsnap.wav"
+  },
+  "liftoff": {
+   "file": "sfx/liftoff.mp3"
+  },
+  "landing": {
+   "file": "sfx/landing.mp3"
+  },
+  "flylaser": {
+   "file": "sfx/flylaser.wav"
+  },
+  "barrel": {
+   "file": "sfx/barrel.wav"
+  },
+  "flyby": {
+   "file": "sfx/flyby.wav"
+  },
+  "release": {
+   "file": "sfx/release.wav"
+  },
+  "jets": {
+   "file": "sfx/jets.wav"
   }
  }
 }

@@ -10,6 +10,7 @@ import { CAVE_OBJECTS, CAVE_SOLIDS } from './cavern.js';
 import { DemonBoss } from './demon.js';
 import { Guide } from './guide.js';
 import { Homecoming } from './ending.js';
+import { SuitUp, Takeoff } from './takeoff.js';
 import { CITY_ENEMIES, CITY_OBJECTS, CITY_SOLIDS } from './city.js';
 
 const FOES = { ...ENEMIES, ...CITY_ENEMIES }, THINGS = { ...OBJECTS, ...CAVE_OBJECTS, ...CITY_OBJECTS }, STANDS = { ...SOLIDS, ...CAVE_SOLIDS, ...CITY_SOLIDS };
@@ -46,7 +47,7 @@ export class World {
       else if (THINGS[q.type]) { const t = new THINGS[q.type](q.x, q.y, o); t.type = q.type; this.objs.push(t); }
       else if (STANDS[q.type]) { const t = new STANDS[q.type](q.x, q.y, o); t.type = q.type; this.solids.push(t); }
       else if (q.type === 'wizard') this.visits.push(new Visit(q.x, q.y, o));
-      else if (q.type === 'start') this.start = q; else if (q.type === 'arena') this.arena = q; else if (q.type === 'guide') this.guide = q; else if (q.type === 'home') this.home = q;
+      else if (q.type === 'start') this.start = q; else if (q.type === 'arena') this.arena = q; else if (q.type === 'guide') this.guide = q; else if (q.type === 'home') this.home = q; else if (q.type === 'pad') this.pad = q;
       else if (q.type !== 'prop') throw new Error('unknown thing in level: ' + q.type);
     }
     this.bridges = level.runs.filter(r => r.opts.bridge).map(r => ({ run: r, e: 0, on: false, v: 0, n: Math.ceil(r.len / 40), drop: [] }));
@@ -57,6 +58,7 @@ export class World {
     if (checkpoint) for (const b of posts) if (this.winds ? b.no <= last : b.x <= checkpoint.x + 1) { b.light(true); if (b.id === checkpoint.id) at = { x: b.x, y: b.y }; }
     if (checkpoint) for (const v of this.visits) if (v.x < at.x) v.gone = true;
     this.player = new Player(at.x, at.y - 40, carry.bolts ?? this.d.bolts); this.player.face = this.start.o.face ?? 1; if (this.guide) this.guide = new Guide(this.guide.x, this.guide.y, !!checkpoint);
+    this.dress = null; if (def.suit) { if (checkpoint) this.player.suit = true; else this.dress = new SuitUp(); }      // level 6: he puts his armor on first
     // Restarting from a checkpoint in the middle of a chase: it is already on its way, a good way back
     if (checkpoint) for (const c of this.chases) { if (c.past(at)) c.done = true; else if (c.begun ? c.begun(at) : at.x > c.at) c.start(this, c.behind(at), 50); }
     this.cam = { x: 0, y: 0 }; this.camTo(true);
@@ -98,7 +100,7 @@ export class World {
     if (this.ending) { for (const o of this.objs) if (this.active(o, 260)) o.update(this); if (this.boss) { this.boss.t++; this.boss.animT++; } for (const c of this.chases) c.step(this); this.ending.step(this); this.shakeAmt = 0; this.camTo(false); return; }
     for (const s of this.solids) if (s.lane || this.active(s, 500)) s.update(this);
     if (p.plat?.dy) p.y += p.plat.dy;
-    p.frozen = !!(this.boss && this.boss.state === 'intro' && this.boss.t < 190) || (this.won > 30) || !!this.boss?.down || !!this.guide?.holds;
+    p.frozen = !!(this.boss && this.boss.state === 'intro' && this.boss.t < 190) || (this.won > 30) || !!this.boss?.down || !!this.guide?.holds || !!this.dress; if (this.dress) { this.dress.step(this); if (this.dress.done) this.dress = null; }
     p.update(this, input); this.stepBridges(p);
     if (this.wind && !p.dead && !p.frozen) { if (p.ground) { if (!p.charging) p.gs += this.wind * 1.4; } else p.vx += this.wind; }
     if (!p.ride && !p.dead) for (const t of this.level.tubes) if (Math.abs(p.x - t.px[0]) < 30 && Math.abs(p.y - t.py[0]) < 34 && (p.ground ? p.gs * p.tx : p.vx) * (t.tx[0] || 1) > -0.5) { p.enter(this, t); break; }
@@ -108,7 +110,7 @@ export class World {
     }
     for (const e of this.enemies) if (!e.dead && this.active(e)) { e.update(this); this.contact(e, p); }
     for (const v of this.visits) if (!v.gone) v.update(this);
-    this.guide?.update(this); if (this.home && !p.dead && p.ground && p.x < this.home.x) { this.ending = new Homecoming(this, this.home); return; }
+    this.guide?.update(this); if (this.home && !p.dead && p.ground && p.x < this.home.x) { this.ending = new Homecoming(this, this.home); return; } if (this.pad && !p.dead && p.ground && p.x > this.pad.x - 130) { this.ending = new Takeoff(this, this.pad); return; }
     if (this.boss && !this.boss.dead) { this.boss.update(this); this.contactBoss(this.boss, p); }
     for (const o of this.objs) if (!o.gone && (o.on || o.o.over || this.active(o, 260))) { o.update(this); if (!p.dead) o.touch(this, p); }
     this.shots(p); for (const c of this.chases) c.step(this);

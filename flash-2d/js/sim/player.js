@@ -14,7 +14,7 @@ export class Player {
     Object.assign(this, { x, y, vx: 0, vy: 0, gs: 0, run: null, s: 0, ground: false, plat: null, face: 1, angle: 0, tx: 1, ty: 0,
       ball: false, charging: false, rev: 0, crouch: false, lookup: false, skid: 0, push: 0, lock: 0, bolts, invuln: 0, hurtT: 0, dead: 0,
       dashT: 0, dashBuf: 0, dashAge: 0, aimX: 0, aimY: 0, dashX: 0, dashY: 0, target: null, lockOn: null, canDouble: false, canDash: false, jumping: false, sprung: 0, shootT: 0, shootCd: 0, air: 0, coyoteT: 0, bufferT: 0,
-      ignore: null, ignoreT: 0, done: null, over: 0, ride: null, hoop: false, anim: 'idle', animT: 0, idleT: 0, held: {}, frozen: false, combo: 0 });
+      ignore: null, ignoreT: 0, done: null, over: 0, ride: null, hoop: false, anim: 'idle', animT: 0, idleT: 0, held: {}, frozen: false, combo: 0, suit: false, wings: false });      // suit: in his winged armor; wings: open, after a double jump
   }
   get h() { return this.ball || this.charging ? BALL : STAND; }
   /** True while touching an enemy hurts it instead of Flash. */
@@ -180,13 +180,13 @@ export class Player {
     if (free && this.bufferT > 0) {
       if (this.coyoteT > 0) { this.jump(w, { tx: 1, ty: 0, nx: 0, ny: -1, gs: 0 }); this.vx = this.vx || this.gs; return; }
       if (press.jump && this.canDouble) {
-        this.canDouble = false; this.canDash = true; this.jumping = true; this.dashT = 0; this.target = null; this.vy = -P.jump2; this.setBall(true); this.bufferT = 0; w.emit('double', this);
+        this.canDouble = false; this.canDash = true; this.jumping = true; this.dashT = 0; this.target = null; this.vy = -P.jump2; this.setBall(!this.suit); this.bufferT = 0; w.emit('double', this); if (this.suit) { this.wings = true; w.emit('wings', this); }
         if (dir && this.vx * dir < 2.5) this.vx = dir * 2.5;
       }
     }
     if (press.homing) this.dashBuf = 7; else if (this.dashBuf > 0) this.dashBuf--;
     if (free && this.dashBuf > 0 && this.canDash) {
-      this.dashBuf = 0; this.canDash = false; this.setBall(true); this.jumping = false; this.sprung = 0; this.dashAge = 0;
+      this.dashBuf = 0; this.canDash = false; this.wings = false; this.setBall(true); this.jumping = false; this.sprung = 0; this.dashAge = 0;
       this.dashV = Math.max(P.dashSpeed, Math.min(12, Math.abs(this.vx) * (dir && dir === sign(this.vx) ? 1 : 0)));
       this.aimDash(w, dir, down - up); w.emit(this.target ? 'homing' : 'airdash', this);
     } else if (this.dashT > 0 && ++this.dashAge <= 8 && (dir || down - up) && (dir !== this.aimX || down - up !== this.aimY)) this.aimDash(w, dir, down - up);   // arrow pressed a moment after Shift
@@ -206,6 +206,7 @@ export class Player {
       }
       if (this.jumping && !input.jump && this.vy < -P.cut) this.vy = -P.cut;
       this.vy = Math.min(P.fall, this.vy + P.grav);
+      if (this.wings && input.jump && this.vy > 0.95) { this.vy += (0.95 - this.vy) * 0.25; if (dir && this.vx * dir < 7.4) this.vx += dir * 0.05; }      // on his wings he sinks slowly for as long as Jump is held
     }
     this.angle *= 0.86; if (Math.abs(this.angle) < 0.02) this.angle = 0;
     this.move(w);
@@ -296,7 +297,7 @@ export class Player {
   }
   landPlat(w, o) { const fall = this.vy; this.run = null; this.plat = o; this.gs = this.vx - (o.dx || 0); this.landed(w, fall, false); this.y = o.y - this.h; this.angle = 0; o.step?.(w); return true; }
   landed(w, fall, keepBall) {
-    this.ground = true; this.hoop = false; this.ball = keepBall; this.jumping = false; this.dashT = 0; this.target = null; this.sprung = 0; this.hurtT = 0; this.coyoteT = 0; this.ignore = null;
+    this.ground = true; this.wings = false; this.hoop = false; this.ball = keepBall; this.jumping = false; this.dashT = 0; this.target = null; this.sprung = 0; this.hurtT = 0; this.coyoteT = 0; this.ignore = null;
     if (fall > 3) w.emit('land', this, { hard: fall > 9 });
   }
 
@@ -311,16 +312,16 @@ export class Player {
     w.fire({ x, y, vx: c * v * f, vy: s * v * f, angle: a, face: f });
     w.emit('laser', this, { x, y });
   }
-  bounce(v) { this.vy = -v; this.dashT = 0; this.target = null; this.canDash = true; this.canDouble = true; this.jumping = v > 5 && this.held.jump; this.ground = false; this.run = null; this.plat = null; this.setBall(true); }
+  bounce(v) { this.wings = false; this.vy = -v; this.dashT = 0; this.target = null; this.canDash = true; this.canDouble = true; this.jumping = v > 5 && this.held.jump; this.ground = false; this.run = null; this.plat = null; this.setBall(true); }
   repel(dx) { this.leaveGround(); this.vx = dx * 5; this.vy = -3.6; this.ball = false; this.dashT = 0; this.target = null; this.lock = 10; this.canDash = true; }
   /** Drawn into a transit tube. */
   enter(w, tube) { this.leaveGround(); this.ride = { tube, s: 0, v: Math.max(8, this.speed) }; this.ball = true; this.charging = false; this.dashT = 0; this.target = null; this.hurtT = 0; w.emit('tubein', this); }
   leaveGround() { if (this.ground) { this.ground = false; this.run = null; this.plat = null; this.y -= 2; } }
-  launch(vx, vy) { this.leaveGround(); if (vx !== null) { this.vx = vx; if (vx) this.face = sign(vx); } this.vy = vy; this.ball = false; this.charging = false; this.jumping = false; this.sprung = 60; this.dashT = 0; this.target = null; this.canDash = this.canDouble = true; this.coyoteT = 0; this.bufferT = 0; this.hurtT = 0; this.ignore = null; }
+  launch(vx, vy) { this.leaveGround(); if (vx !== null) { this.vx = vx; if (vx) this.face = sign(vx); } this.vy = vy; this.ball = false; this.wings = false; this.charging = false; this.jumping = false; this.sprung = 60; this.dashT = 0; this.target = null; this.canDash = this.canDouble = true; this.coyoteT = 0; this.bufferT = 0; this.hurtT = 0; this.ignore = null; }
   hurt(w, fromX) {
     if (this.invuln || this.dead || this.frozen) return false;
     if (this.bolts <= 0) { this.die(w); return true; }
-    this.bolts--; this.invuln = 150; this.hurtT = 34; this.charging = false; this.leaveGround(); this.ball = false; this.dashT = 0; this.target = null;
+    this.bolts--; this.invuln = 150; this.hurtT = 34; this.wings = false; this.charging = false; this.leaveGround(); this.ball = false; this.dashT = 0; this.target = null;
     const run = w.chase?.dir === 'right' ? Math.max(0, this.vx) : 0;      // running from the cloud: a stumble, not a stop
     if (run > 4) { this.vx = Math.max(6, run * 0.7); this.vy = -3.2; this.hurtT = 14; } else { this.vx = (this.x < fromX ? -1 : 1) * 2.4; this.vy = -4; }
     this.jumping = false; w.emit('hurt', this); w.shake(4);
@@ -334,6 +335,7 @@ export class Player {
     else if (this.charging) a = 'spindash';
     else if (this.dashT > 0) a = 'homing';
     else if (this.ball) a = 'ball';
+    else if (this.wings && !this.ground && !aim) a = this.vy < -1 ? 'climb' : input.jump ? 'glide' : 'fall';
     else if (!this.ground) a = aim ? 'shoot_air' : this.sprung && this.vy < 1 ? 'spring' : Math.hypot(this.vx, this.vy) > 7 && this.vy < 4 ? 'sprint' : 'fall';
     else if (this.crouch) a = aim ? 'shoot_crouch' : 'crouch';
     else if (this.skid > 0 && v > 0.5) a = 'skid';

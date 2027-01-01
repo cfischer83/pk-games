@@ -14,6 +14,10 @@ export const POSES = {
     spring: { clip: 'original_rise' }, fall: { clip: 'original_jump' }, hurt: { clip: 'original_hurt', loop: true }, dead: { clip: 'original_arms_raised' },
     shoot_stand: { clip: 'original_cannon_fire', loop: false }, shoot_run: { clip: 'original_cannon_run' }, shoot_sprint: { clip: 'original_cannon_dash' }, shoot_air: { clip: 'original_cannon_stride', loop: false }, shoot_crouch: { clip: 'original_cannon_crouch' },
     victory: { clip: 'original_cannon_raise', fps: 6 }, nod: { cells: [0, 64, 65, 66, 67, 0], fps: 8, loop: false },
+    // the same in his winged armor (level 6): the pose's name with a_ in front
+    a_idle: { clip: 'stand_armored' }, a_bored: { clip: 'stand_armored' }, a_lookup: { clip: 'look_up_armored' }, a_crouch: { clip: 'look_down_armored' }, a_walk: { clip: 'walk_armored', stride: 3.5 }, a_run: { clip: 'run_armored' }, a_sprint: { clip: 'run_armored', fps: 22 }, a_skid: { clip: 'silver_brake' }, a_push: { clip: 'walk_armored' }, a_balance: { clip: 'stand_armored' },
+    a_ball: { clip: 'silver_spin', at: BALL }, a_spindash: { clip: 'silver_roll', at: BALL }, a_homing: { clip: 'silver_spin_dash', at: [81, 88] }, a_spring: { clip: 'flight_side_climb', at: [97, 76] }, a_fall: { clip: 'hover_armored', at: [96, 78] }, a_climb: { clip: 'flight_side_climb', at: [97, 76] }, a_glide: { clip: 'flight_side_level', at: [97, 76] }, a_hurt: { clip: 'silver_hurt', loop: true }, a_dead: { clip: 'silver_arms_raised' },
+    a_shoot_stand: { cells: [24], fps: 8 }, a_shoot_run: { clip: 'run_armored' }, a_shoot_sprint: { clip: 'run_armored', fps: 22 }, a_shoot_air: { clip: 'flight_side_level', at: [97, 76] }, a_shoot_crouch: { cells: [24], fps: 8 }, a_victory: { clip: 'look_up_armored' },
   },
   zean: { idle: { clip: 'stand' }, walk: { clip: 'walk', stride: 3.5 }, greet: { cells: [0, 64, 65, 66, 67, 0], fps: 8, loop: false } },
   foxina: { idle: { clip: 'stand' }, walk: { clip: 'walk', stride: 4 }, greet: { clip: 'arms_crossed' } },

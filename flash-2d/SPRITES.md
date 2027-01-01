@@ -25,6 +25,8 @@ The kits' own players are the best way to see a clip move: open `Preview.html` i
 - **Direction:** everything faces right. Draw with `flip: true` to face left.
 - **Time:** clips keep the kit's timing, also where frames differ in length. Only `walk` goes by distance (see `stride`).
 - **`_armored`** is the silver suit without open wings. For Keenara, who is metal already, it means wings folded on her back.
+- **`silver_…`** clips are not in the kit: they are the kit's own spin, roll, spin dash, hurt, brake and arms-raised cells in the colours of the armor, made by `npm run heroes`, because the kit has no armored versions of them. If a new kit brings its own, put those names in `POSES` instead.
+- **From behind, in 3D** (level 6) the game uses `flight_rear_level`, `flight_rear_left`, `flight_rear_right` and `flight_side_level`, enlarged three times by `tools/art/flight/flash.js`.
 - **Movement** is the game's job: clips play on the spot. A pose with a `stride` in `POSES` is timed by distance, so the feet do not slide.
 
 Drawing a clip, `t` in seconds:
@@ -63,6 +65,31 @@ A.draw(g, 'zean.glide_front', t * a.fps, x, y, { flip: face < 0 });
 | `flash.shoot_crouch` | laser, crouching | `original_cannon_crouch` |
 | `flash.victory` | level finished | `original_cannon_raise` |
 | `flash.nod` | closing scenes: nods to his friends | cells 0, 64, 65, 66, 67, 0 |
+| `flash.a_idle` | in armor: standing | `stand_armored` |
+| `flash.a_bored` | in armor: standing for five seconds: taps his foot | `stand_armored` |
+| `flash.a_lookup` | in armor: Up held | `look_up_armored` |
+| `flash.a_crouch` | in armor: Down held | `look_down_armored` |
+| `flash.a_walk` | in armor: setting off, and in the closing scenes | `walk_armored` |
+| `flash.a_run` | in armor: running | `run_armored` |
+| `flash.a_sprint` | in armor: top speed, also in the air | `run_armored` |
+| `flash.a_skid` | in armor: braking | `silver_brake` |
+| `flash.a_push` | in armor: against a wall | `walk_armored` |
+| `flash.a_balance` | in armor: at an edge | `stand_armored` |
+| `flash.a_ball` | in armor: jumping and rolling | `silver_spin` |
+| `flash.a_spindash` | in armor: charging a spin dash | `silver_roll` |
+| `flash.a_homing` | in armor: homing dash | `silver_spin_dash` |
+| `flash.a_spring` | in armor: thrown up by a spring | `flight_side_climb` |
+| `flash.a_fall` | in armor: falling | `hover_armored` |
+| `flash.a_climb` | in armor: double jump, on the way up | `flight_side_climb` |
+| `flash.a_glide` | in armor: wings open after a double jump, Jump held | `flight_side_level` |
+| `flash.a_hurt` | in armor: hit | `silver_hurt` |
+| `flash.a_dead` | in armor: life lost | `silver_arms_raised` |
+| `flash.a_shoot_stand` | in armor: laser, standing | cells 24 |
+| `flash.a_shoot_run` | in armor: laser, running | `run_armored` |
+| `flash.a_shoot_sprint` | in armor: laser, at top speed | `run_armored` |
+| `flash.a_shoot_air` | in armor: laser, in the air | `flight_side_level` |
+| `flash.a_shoot_crouch` | in armor: laser, crouching | cells 24 |
+| `flash.a_victory` | in armor: level finished | `look_up_armored` |
 | `zean.idle` | closing scenes: standing | `stand` |
 | `zean.walk` | closing scenes: walking | `walk` |
 | `zean.greet` | closing scenes: nods back | cells 0, 64, 65, 66, 67, 0 |
@@ -149,6 +176,12 @@ Many clips begin or end on the same picture as their neighbour. Skip one of the 
 | `flash.lift` | Lift off | Flight | 8 | 0.51 s | once | 128, 250–255, 136 |
 | `flash.land` | Touch down | Flight | 8 | 0.51 s | once | 136 … 128 |
 | `flash.power_flight` | Suit up and lift off | Armor | 47 | 3.84 s | once | 80–95, 112–128, 250–255, 136–143 |
+| `flash.silver_spin` | Spin · Metal | Armor, recoloured | 4 | 0.36 s | loops | 256–259 |
+| `flash.silver_roll` | Roll · Metal | Armor, recoloured | 4 | 0.26 s | loops | 260–263 |
+| `flash.silver_spin_dash` | Spin dash · Metal | Armor, recoloured | 2 | 0.13 s | loops | 264–265 |
+| `flash.silver_hurt` | Hurt · Metal | Armor, recoloured | 2 | 0.27 s | once | 266–267 |
+| `flash.silver_brake` | Brake · Metal | Armor, recoloured | 2 | 0.27 s | loops | 268–269 |
+| `flash.silver_arms_raised` | Arms raised · Metal | Armor, recoloured | 1 | 0.14 s | once | 270 |
 <!-- /clips:flash -->
 
 ## Zean

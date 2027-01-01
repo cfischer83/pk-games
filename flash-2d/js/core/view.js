@@ -8,7 +8,7 @@ export class View {
   constructor(settings) {
     this.settings = settings;
     this.pix = document.getElementById('pixels');
-    this.uiCanvas = document.getElementById('ui'); this.film = document.getElementById('film');
+    this.uiCanvas = document.getElementById('ui'); this.film = document.getElementById('film'); this.world = document.getElementById('world');
     this.px = this.pix.getContext('2d', { alpha: false });
     this.ui = this.uiCanvas.getContext('2d');
     this.w = 400; this.h = PIX_H; this.uiW = 1280; this.uiH = UI_H;
@@ -22,13 +22,13 @@ export class View {
     if (this.settings.pixelPerfect) scale = Math.max(1 / dpr, Math.floor(scale * dpr) / dpr);
     const cw = Math.round(this.w * scale), ch = Math.round(PIX_H * scale);
     const left = Math.round((W - cw) / 2), top = Math.round((H - ch) / 2);
-    for (const c of [this.pix, this.film, this.uiCanvas]) Object.assign(c.style, { width: cw + 'px', height: ch + 'px', left: left + 'px', top: top + 'px' });
+    for (const c of [this.pix, this.world, this.film, this.uiCanvas]) Object.assign(c.style, { width: cw + 'px', height: ch + 'px', left: left + 'px', top: top + 'px' });
     this.pix.width = this.w * FINE; this.pix.height = PIX_H * FINE; this.px.setTransform(FINE, 0, 0, FINE, 0, 0);
     this.pix.style.imageRendering = ch * dpr < this.pix.height ? 'auto' : '';      // a small window: blend rather than drop rows
     this.uiCanvas.width = Math.round(cw * dpr); this.uiCanvas.height = Math.round(ch * dpr);
     this.uiScale = this.uiCanvas.height / UI_H;
     this.uiW = this.uiCanvas.width / this.uiScale;
-    this.rect = { left, top, w: cw, h: ch };
+    this.rect = { left, top, w: cw, h: ch }; this.dpr = dpr;
     this.px.imageSmoothingEnabled = false;
   }
   /** Clear the UI layer and return its context, scaled so the screen is uiW x 720. */

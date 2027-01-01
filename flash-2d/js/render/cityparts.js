@@ -35,6 +35,7 @@ export function gnat(g, A, e, cam, t) { const flick = e.state === 'warn' && Math
 
 /** What to press at a red lock, in words and keys. `P(action)` names the key or button of whatever is being used right now. */
 export const ASK = {
+  flylock: P => ['The red lock holds the barrier', ['Hold', P('jump'), 'and shoot it']],
   charged: P => ['Never touch a drone that sparks: shoot it', ['Press', P('shoot')]],
   stand: P => ['The red lock only opens for your laser', ['Press', P('shoot')]],
   jump: P => ['The red lock is up high', ['Jump with', P('jump'), 'and fire with', P('shoot')]],
