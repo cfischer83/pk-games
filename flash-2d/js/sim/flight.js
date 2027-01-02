@@ -1,6 +1,7 @@
 // The flight of level 6. No drawing, sound or browser here: the same code runs under Node for the tests.
-// Everything is placed by s (how far along the way), u (left - / right +) and y (height above the way); see route.js. Units are metres, times are steps of 1/60 s.
-import { Route } from './route.js';
+// Everything is placed by s (how far along the way), u (left - / right +) and y (height above the way); see route.js. Only shots are different: they fly
+// straight through the city (X, Y, Z and VX, VY, VZ in the world), and s, u, y just say where along the way they happen to be. Units are metres, times are steps of 1/60 s.
+import { BLOCK, Route, STREET } from './route.js';
 export const FLY = {
   side: 37, rise: 31, quick: 0.24, slow: 0.17,          // top speed across and up; how fast he answers when pushed and when let go
   hw: 1.3, hh: 1.1, wing: 3.1, low: 2.4, high: 45,    // his body (the wings never count), room for the wings along the walls, floor and ceiling
@@ -40,12 +41,13 @@ export class Drone {
     if (this.s < p.s - 26 || this.t > 60 * 60 || Math.abs(this.u) > 120 || this.y > 130) this.gone = true;
   }
   get near() { return this.s - 0; }
-  /** Fires at where he is now: whoever keeps moving is not hit. `lead` aims a little ahead of him. */
+  /** Fires at where he is now: whoever keeps moving is not hit. `lead` aims a little ahead of him. False if a house is in the way. */
   shoot(w, { lead = 0, u = 0, y = 0, big = false } = {}) {
-    const p = w.p, ds = this.s - p.s; if (ds < 20) return; const close = 0.86 * w.d.shot * (big ? 0.88 : 1), T = ds / close; w.eshots.push({ s: this.s - 1, u: this.u, y: this.y, vs: -close, vu: clamp((p.u + p.vu / 60 * T * lead + u - this.u) / T, -1, 1), vy: clamp((p.y + p.vy / 60 * T * lead + y - this.y) / T, -1, 1), r: big ? 1.7 : 1.1, t: 0, big }); w.emit('eshot', this); this.shots++; this.eye = 0;
+    const p = w.p, ds = this.s - p.s; if (ds < 20) return true; const close = 0.86 * w.d.shot * (big ? 0.88 : 1), T = ds / close, go = (to, from) => from + clamp(to - from, -T, T), A = w.point(this.s - 1, this.u, this.y), B = w.point(p.s + p.v / 60 * T, go(p.u + p.vu / 60 * T * lead + u, this.u), go(p.y + p.vy / 60 * T * lead + y, this.y));
+    if (w.blocked(A, B)) return false; w.eshots.push(w.straight({ s: this.s - 1, r: big ? 1.7 : 1.1, t: 0, big }, A, (B.x - A.x) / T, (B.y - A.y) / T, (B.z - A.z) / T)); w.emit('eshot', this); this.shots++; this.eye = 0; return true;
   }
   /** A warning glow, then the shot. */
-  gun(w, every, o) { this.cool -= 1; const tell = 30 * w.d.tell; if (this.cool < tell && this.cool > 0) { if (this.cool >= tell - 1) w.emit('charge', this); this.eye = 1 - this.cool / tell; } if (this.cool <= 0) { this.shoot(w, o); this.cool = every * w.d.rest * (0.85 + w.rand() * 0.3); } }
+  gun(w, every, o) { this.cool -= 1; const tell = 30 * w.d.tell; if (this.cool < tell && this.cool > 0) { if (this.cool >= tell - 1) w.emit('charge', this); this.eye = 1 - this.cool / tell; } if (this.cool <= 0) this.cool = this.shoot(w, o) ? every * w.d.rest * (0.85 + w.rand() * 0.3) : 9; }      // a house in between: wait for a clear view
 
   scout(w, p) {
     const i = this.i, t = this.t;
@@ -85,7 +87,23 @@ export class FlightWorld {
     this.free = !c; if (this.free) this.hold = 0;
   }
   rand() { this.seed = (this.seed + 0x6D2B79F5) >>> 0; let t = this.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
-  emit(type, at, extra) { this.events.push({ type, s: at.s, u: at.u, y: at.y, src: at, ...extra }); }
+  emit(type, at, extra) { this.events.push({ type, s: at.s, u: at.u, y: at.y, src: at, ...(at.X === undefined ? {} : { X: at.X, Y: at.Y, Z: at.Z }), ...extra }); }
+  point(s, u, y) { return this.route.point(s, u, y, {}); }
+  /** Gives a shot its place and its direction in the city. It keeps both. */
+  straight(q, A, VX, VY, VZ) { Object.assign(q, { X: A.x, Y: A.y, Z: A.z, VX, VY, VZ, vs: 0, vu: 0, vy: 0 }); this.locate(q); q.vs = q.vu = q.vy = 0; return q; }
+  /** Where a shot is along the way, and how fast that changes. */
+  locate(q) { const s = q.s, u = q.u ?? 0, y = q.y ?? 0, L = this.route.local(q.X, q.Z, q.s + (q.vs || 0) + (q.VS || 0), this.tmp ??= {}); q.s = L.s; q.u = L.u; q.y = q.Y - this.route.alt(q.s); q.vs = q.s - s; q.vu = q.u - u; q.vy = q.y - y; }
+  /** Is this spot inside a house? Between the streets of the grid stand houses; along the way they keep its width; where it cuts a corner they are low. */
+  house(x, y, z, s, u) {
+    if (y < 0) return true; const H = this.route.half(s), T = this.def.tower, R = this.def.river; if (Math.abs(u) < H) return false; if (T && Math.max(Math.abs(x - T.x), Math.abs(z - T.z)) < T.size * 0.29 + 25 || R && Math.abs(z - R.z) < R.half) return false;
+    const off = v => Math.abs(((v + BLOCK / 2) % BLOCK + BLOCK) % BLOCK - BLOCK / 2), turn = this.route.turning(s); if (off(x) < STREET || off(z) < STREET) return !turn && Math.abs(u) < STREET + 1 && off(x) < STREET !== off(z) < STREET; return turn && Math.abs(u) < 75 ? y < 11 : y < 62;
+  }
+  /** Does a house stand between two points of the city? */
+  blocked(A, B) { const d = Math.hypot(B.x - A.x, B.z - A.z), n = Math.ceil(d / 6), L = {}; let s = A.s ?? this.p.s; this.route.local(A.x, A.z, s, L); for (let i = 1; i < n; i++) { const k = i / n, x = A.x + (B.x - A.x) * k, z = A.z + (B.z - A.z) * k; this.route.local(x, z, L.s, L); if (this.house(x, A.y + (B.y - A.y) * k, z, L.s, L.u)) return true; } return false; }
+  /** The line his shots take when nothing is locked: from him towards where he is heading, moved by the stick. d: how far out. */
+  aimPoint(d) {
+    const p = this.p, A = this.point(p.s, p.u, p.y + 0.3), C = this.point(p.s + 30, p.u, p.y + 0.3), l = Math.hypot(C.x - A.x, C.y - A.y, C.z - A.z), k = d / FLY.aimAt, du = (p.aimU - p.u) * k, dy = (p.aimY - p.y) * k, fx = (C.x - A.x) / l, fz = (C.z - A.z) / l, f = Math.hypot(fx, fz); return { x: A.x + fx * d + fz / f * du, y: A.y + (C.y - A.y) / l * d + dy, z: A.z + fz * d - fx / f * du };
+  }
   shake(n) { this.shakeAmt = Math.max(this.shakeAmt, n); }
   addScore(n, at) { this.score += n; if (at) this.emit('score', at, { n }); }
   ceiling(s) { return this.route.curve(this.def.ceiling ?? [], s, FLY.high); }
@@ -159,14 +177,19 @@ export class FlightWorld {
 
   // ---- shooting: two hands in turn, towards the sight or the drone nearest to it
   sight(p) {
-    let best = null, top = 1; for (const f of this.foes) { const ds = f.s - p.s; if (ds < 9 || ds > FLY.reach || f.gone) continue; const k = ds / FLY.aimAt, u = p.u + (p.aimU - p.u) * k, y = p.y + (p.aimY - p.y) * k, off = Math.hypot(f.u - u, f.y - y), off2 = Math.hypot(f.u - p.u, f.y - p.y), cone = (3.4 + ds * 0.062) * (this.assist ?? 1) + f.r, q = Math.min(off, off2 * 1.15) / cone + ds * 0.0012; if (q < top && !this.hidden(p, f)) { top = q; best = f; } } return best;
+    const A = this.point(p.s, p.u, p.y + 0.3), ray = d => { const B = this.aimPoint(d), v = [B.x - A.x, B.y - A.y, B.z - A.z], l = Math.hypot(...v); return v.map(q => q / l); }, R = ray(FLY.aimAt), au = p.aimU, ay = p.aimY; p.aimU = p.u; p.aimY = p.y; const N = ray(FLY.aimAt); p.aimU = au; p.aimY = ay;
+    let best = null, top = 1; for (const f of this.foes) { if (f.gone) continue; const W = this.point(f.s, f.u, f.y), v = [W.x - A.x, W.y - A.y, W.z - A.z], far = v[0] * R[0] + v[1] * R[1] + v[2] * R[2]; if (far < 9 || far > FLY.reach) continue; const off = D => { const k = v[0] * D[0] + v[1] * D[1] + v[2] * D[2]; return Math.hypot(v[0] - D[0] * k, v[1] - D[1] * k, v[2] - D[2] * k); }, cone = (3.4 + far * 0.062) * (this.assist ?? 1) + f.r, q = Math.min(off(R), off(N) * 1.15) / cone + far * 0.0012; if (q < top && !this.hidden(p, f) && !this.blocked(A, W)) { top = q; best = f; } } return best;
   }
   hidden(p, f) { for (const o of this.around(p.s + 3, f.s - 3)) { if (o.kind === 'beam' || o.kind === 'traffic' || o.kind === 'fence') continue; const k = (o.s - p.s) / (f.s - p.s), u = p.u + (f.u - p.u) * k, y = p.y + (f.y - p.y) * k; for (const b of solids(o, this.clock, this.route.half(o.s))) if (u > b[0] && u < b[1] && y > b[2] && y < b[3]) return true; } return false; }
   fire(p, input) {
-    this.lock = this.arriving ? null : this.sight(p); if (p.fireT > 0) p.fireT--; if (!input.fire || p.fireT || this.arriving) return; p.fireT = FLY.fire; p.side = -p.side; const f = this.lock, s = p.s + 2, u = p.u + p.side * 1.15, y = p.y + 0.45; const T = f ? Math.max(1, (f.s - s) / (FLY.shot + (f.d === null ? 0 : -p.v / 60))) : FLY.aimAt / FLY.shot, tu = f ? f.u : p.aimU, ty = f ? f.y : p.aimY;
-    this.shots.push({ s, u, y, vs: FLY.shot, vu: clamp((tu - u) / T, -2.4, 2.4), vy: clamp((ty - y) / T, -2.4, 2.4), f, t: 0 }); this.emit('laser', p, { side: p.side });
+    this.lock = this.arriving ? null : this.sight(p); if (p.fireT > 0) p.fireT--; if (!input.fire || p.fireT || this.arriving) return; p.fireT = FLY.fire; p.side = -p.side; this.shoot(p.s + 2, p.u + p.side * 1.15, p.y + 0.45, this.lock); this.emit('laser', p, { side: p.side });
   }
 
+  /** One shot, dead straight: at the drone f, where it will be when the shot gets there, or along the line of the sights. */
+  shoot(s, u, y, f, o = {}) {
+    const A = this.point(s, u, y); let B = this.aimPoint(FLY.aimAt), T = 0; if (f) for (let i = 0; i < 4; i++) { B = this.point(f.s + (f.d === null ? 0 : this.p.v / 60) * T, f.u + (f.goU ?? 0) * T, f.y + (f.goY ?? 0) * T); T = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) / FLY.shot; }
+    const d = [B.x - A.x, B.y - A.y, B.z - A.z], l = Math.hypot(...d) || 1, k = FLY.shot / l; this.shots.push(this.straight({ s, t: 0, VS: 0, ...o }, A, d[0] * k, d[1] * k, d[2] * k));
+  }
   spawn(p) { while (this.queue.length && this.queue[0].at <= p.s) this.wave(this.queue.shift()); }
   /** A wave: { at, type, n, ... } with u and y as numbers or as functions of the drone's number. */
   wave({ at, type = 'scout', n = 1, u = 0, y = 12, s = null, ds = 0, ...o }) { const id = this.waves.size + 1, W = { left: n, all: n, s: at, type }; this.waves.set(id, W); const val = (v, i) => typeof v === 'function' ? v(i, n) : v; for (let i = 0; i < n; i++) this.foes.push(new Drone(this, type, { ...o, wave: id, i, n, u: val(u, i), y: val(y, i), ...(s !== null ? { s: val(s, i) + ds * i, d: null } : { d: 160 }) })); }
@@ -177,18 +200,20 @@ export class FlightWorld {
     if (f.type === 'hauler') { this.shake(6); const a = this.items.findIndex(q => q.s > f.s + 40); this.items.splice(a < 0 ? this.items.length : a, 0, { kind: 'bolt', s: f.s + 40, u: clamp(f.u, -14, 14), y: clamp(f.y, 4, 30) }); }
   }
   others() {
-    const p = this.p; for (const f of this.foes) { f.step(this); if (f.gone || p.dead) continue; const ds = Math.abs(f.s - p.s); if (ds < f.r + 0.9 && Math.hypot(f.u - p.u, (f.y - p.y) * 1.1) < f.r * 0.62 + 1.1) { if (f.type === 'mine' || f.type === 'scout' || f.type === 'dart') { f.gone = true; this.emit('boom', f, {}); } if (!p.rollT || f.type === 'mine') this.hurt(p, 1, f.type); } }
+    const p = this.p, P = this.point(p.s, p.u, p.y), thin = o => o.kind === 'beam' || o.kind === 'traffic' || o.kind === 'fence', walls = (q, a, b) => { for (const o of this.around(Math.min(a, b) - 0.5, Math.max(a, b) + 0.5)) if (!thin(o) && Math.abs(q.u) < this.route.half(o.s) && solids(o, this.clock, this.route.half(o.s)).some(c => q.u > c[0] && q.u < c[1] && q.y > c[2] && q.y < c[3])) return true; return this.house(q.X, q.Y, q.Z, q.s, q.u); };
+    for (const f of this.foes) { const u = f.u, y = f.y; f.step(this); f.goU = clamp(f.u - u, -0.8, 0.8); f.goY = clamp(f.y - y, -0.8, 0.8); if (f.gone || p.dead) continue; const ds = Math.abs(f.s - p.s); if (ds < f.r + 0.9 && Math.hypot(f.u - p.u, (f.y - p.y) * 1.1) < f.r * 0.62 + 1.1) { if (f.type === 'mine' || f.type === 'scout' || f.type === 'dart') { f.gone = true; this.emit('boom', f, {}); } if (!p.rollT || f.type === 'mine') this.hurt(p, 1, f.type); } }
+    if (this.shots.length) for (const f of this.foes) f.at = this.point(f.s, f.u, f.y);
     for (const q of this.shots) {
-      const s0 = q.s; q.t++; q.s += q.vs + (q.f?.d != null && !q.f.gone ? 0 : 0); q.u += q.vu; q.y += q.vy; if (q.f && !q.f.gone) { const k = Math.max(1, (q.f.s - q.s) / (q.vs - (q.f.d === null ? 0 : p.v / 60))); q.vu += (clamp((q.f.u - q.u) / k, -2.4, 2.4) - q.vu) * 0.35; q.vy += (clamp((q.f.y - q.y) / k, -2.4, 2.4) - q.vy) * 0.35; }
-      if (q.s - p.s > FLY.reach || q.y < 0) { q.gone = true; if (q.y < 0) this.emit('lhit', q); continue; }
-      for (const f of this.foes) if (!f.gone && f.s > s0 - 1.5 && f.s < q.s + f.r * 0.5 && Math.hypot(f.u - q.u, f.y - q.y) < f.r + 1.0) { q.gone = true; this.emit('lhit', q); this.hit(f, q.back ? 3 : 1, q); break; } if (q.gone) continue;
-      for (const o of this.around(s0, q.s)) { if (o.kind === 'beam' || o.kind === 'traffic' || o.kind === 'fence') continue; if (solids(o, this.clock, this.route.half(o.s)).some(b => q.u > b[0] && q.u < b[1] && q.y > b[2] && q.y < b[3])) { q.gone = true; q.s = Math.max(s0, o.s0 - 0.5); this.emit('lhit', q, { wall: true }); break; } }
+      const x = q.X, y = q.Y, z = q.Z, s0 = q.s; q.t++; q.X += q.VX; q.Y += q.VY; q.Z += q.VZ; this.locate(q); if (q.t * FLY.shot > FLY.reach) { q.gone = true; continue; }
+      // the nearest it comes to each drone on this stretch
+      for (const f of this.foes) { if (f.gone) continue; const a = f.at, k = clamp(((a.x - x) * q.VX + (a.y - y) * q.VY + (a.z - z) * q.VZ) / FLY.shot ** 2, 0, 1); if (Math.hypot(x + q.VX * k - a.x, y + q.VY * k - a.y, z + q.VZ * k - a.z) < f.r + 1.0) { q.gone = true; Object.assign(q, { X: x + q.VX * k, Y: y + q.VY * k, Z: z + q.VZ * k }); this.emit('lhit', q); this.hit(f, q.back ? 3 : 1, q); break; } } if (q.gone) continue;
+      if (walls(q, s0, q.s)) { q.gone = true; Object.assign(q, { X: x, Y: Math.max(0.3, y), Z: z }); this.emit('lhit', q, { wall: true }); }
     }
     for (const q of this.eshots) {
-      q.t++; q.s += q.vs + p.v / 60; q.u += q.vu; q.y += q.vy; const ds = q.s - p.s; if (ds < -14 || q.t > 400 || q.y < 0) { q.gone = true; continue; }
-      if (q.t > 3) for (const o of this.around(q.s - 1, q.s + 1)) if (o.kind !== 'beam' && o.kind !== 'traffic' && o.kind !== 'fence' && solids(o, this.clock, this.route.half(o.s)).some(b => q.u > b[0] && q.u < b[1] && q.y > b[2] && q.y < b[3])) { q.gone = true; this.emit('fizz', q); break; } if (q.gone || p.dead || Math.abs(ds) > 3) continue; const d = Math.hypot(q.u - p.u, q.y - p.y);
-      if (p.rollT && d < 5.2) { q.gone = true; const f = this.foes.filter(e => !e.gone && e.s > p.s + 10 && e.type !== 'mine').sort((a, b) => Math.hypot(a.u - p.u, a.y - p.y) - Math.hypot(b.u - p.u, b.y - p.y))[0] ?? null; this.shots.push({ s: p.s + 2, u: q.u, y: q.y, vs: FLY.shot, vu: 0, vy: 0, f, t: 0, back: true }); this.addScore(50, q); this.emit('throw', q); continue; }
-      if (Math.abs(ds) < 1.4 && d < q.r + 1.05) { if (this.hurt(p, 1, 'shot')) { q.gone = true; } }
+      q.t++; const s0 = q.s; q.X += q.VX; q.Y += q.VY; q.Z += q.VZ; this.locate(q); const dx = q.X - P.x, dy = q.Y - P.y, dz = q.Z - P.z, d = Math.hypot(dx, dy, dz); if (q.s < p.s - 14 || q.t > 400 || d > 260) { q.gone = true; continue; }
+      if (q.t > 3 && walls(q, s0, q.s)) { q.gone = true; this.emit('fizz', q); } q.vs -= p.v / 60; if (q.gone || p.dead) continue;
+      if (p.rollT && d < 5.4) { q.gone = true; const f = this.foes.filter(e => !e.gone && e.s > p.s + 10 && e.type !== 'mine').sort((a, b) => Math.hypot(a.u - p.u, a.y - p.y) - Math.hypot(b.u - p.u, b.y - p.y))[0] ?? null; this.shoot(p.s + 2, q.u, q.y, f, { back: true }); this.addScore(50, q); this.emit('throw', q); continue; }
+      if (d < q.r + 1.15 && this.hurt(p, 1, 'shot')) q.gone = true;
     }
     for (const k of ['foes', 'shots', 'eshots']) if (this[k].some(q => q.gone)) this[k] = this[k].filter(q => !q.gone);
   }

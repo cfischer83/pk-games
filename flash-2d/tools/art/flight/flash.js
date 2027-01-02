@@ -1,13 +1,14 @@
-// Flash for the 3D flight of level 6.   npx electron tools/canvas.mjs tools/art/flight/flash.js
+// Flash for levels that are flown in 3D.   npx electron tools/canvas.mjs tools/art/flight/flash.js
+// Comes from his lineless kit: nothing else in the 3D city has outlines. The side-scrolling levels keep the kit with lines (tools/art/heroes.js).
 // Takes the cells of his kit as they are and enlarges them three times with smooth contours: nothing is redrawn. Every spot of the big picture
 // gets the kit colour that has the most say around it, so lines stay lines and steps become slopes.
 // Writes img/sprites/heroes/flash_flight.webp + .json.
 const CW = 192, CH = 144, OX = 96, UP = 3, SUB = 3, R = 2, GAP = 4, WIDE = 4096, SIG = 0.62;
 const CLIPS = { rear: [152, 160], left: [168, 176], right: [184, 192], side: [144, 152], climb: [160, 168], dive: [176, 184], hover: [136, 144] };
-const DARK = 1.32;      // thin dark lines would lose against the areas on both sides of them
+const DARK = 1.12;      // small dark things (eyes, nose) would lose against the areas around them
 
 export default async ({ loadImage, canvas, log, fs }) => {
-  const im = await loadImage('references/Flash_Unified_Kit/Flash_Atlas.png'), src = canvas(im.width, im.height), sg = src.getContext('2d', { willReadFrequently: true }); sg.drawImage(im, 0, 0);
+  const im = await loadImage('references/Flash_Lineless_Kit/Flash_Atlas.png'), src = canvas(im.width, im.height), sg = src.getContext('2d', { willReadFrequently: true }); sg.drawImage(im, 0, 0);
   const frames = [], names = {};
   for (const [k, [a, b]] of Object.entries(CLIPS)) { names[k] = []; for (let n = a; n < b; n++) { names[k].push(frames.length); frames.push(big(sg.getImageData(n % 16 * CW, Math.floor(n / 16) * CH, CW, CH).data)); } }
   let x = GAP, y = GAP, row = 0; for (const f of [...frames].sort((p, q) => q.h - p.h)) { if (x + f.w + GAP > WIDE) { x = GAP; y += row + GAP; row = 0; } f.x = x; f.y = y; x += f.w + GAP; row = Math.max(row, f.h); }

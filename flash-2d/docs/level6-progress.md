@@ -45,6 +45,10 @@ Working notes, so that the job can be picked up again at any point. Nothing here
 - keyboard and controller: Down climbs, Up dives (Options, Game, Flying); touch follows the thumb
 - the Tower's flicker: its four pyramids had faces in the same plane; they are one shape now (`foot` in `js/render/flight/shapes.js`)
 
+- no black lines in 3D: Flash comes from Cory's `references/Flash_Lineless_Kit/`, the two landing drawings had their lines taken out (`landing.js`), outlines of drones are off (`LINES` in `js/render/flight/models.js`)
+- shots fly straight through the city and stop at walls (`straight()`, `shoot()`, `house()` in `js/sim/flight.js`); sights and lock follow the same line, nothing round a corner can be hit, drones only fire with a clear view
+- the whole way lies 5.6 m higher (`LIFT` in `js/levels/flight6.js`): lowest 8 m above the road instead of 2.4, same room to move; trees, lamps and hanging signs keep out of it
+
 ## Tested
 - Levels 1 to 6 with the automated player (`npm test`); the flight with `node tools/flightbot.mjs 12 normal` (also easy and hard)
 - real key presses, real touches at phone size, a pretend controller; dying, game over, retry; the whole flight in the real scene

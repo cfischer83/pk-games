@@ -30,6 +30,8 @@ export class Route {
   }
   /** A point beside the way, in the world: writes x, y, z. */
   point(s, u, y, o = {}) { this.at(s, o); const c = Math.cos(o.h), n = Math.sin(o.h); o.x += c * u; o.z -= n * u; o.y += y; return o; }
+  /** The other way round: where a point of the world lies along the way, close to s. Writes s and u. */
+  local(x, z, s, o = {}) { for (let i = 0; i < 4; i++) { const q = this.at(s, o), a = x - q.x, b = z - q.z, n = Math.sin(q.h), c = Math.cos(q.h); s += Math.max(-12, Math.min(12, a * n + b * c)); o.u = a * c - b * n; } o.s = s; return o; }
   /** [[s, value], ...] with soft steps in between. */
   curve(list, s, none) { if (!list.length) return none; let a = list[0]; for (const b of list) { if (b[0] > s) return b === a ? b[1] : lerp(a[1], b[1], soft((s - a[0]) / (b[0] - a[0]))); a = b; } return a[1]; }
   /** Half the free width at s, the height of the way over the street, and the cruising speed. */

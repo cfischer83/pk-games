@@ -5,6 +5,9 @@ import { BLOCK, Route } from '../sim/route.js';
 const LEGS = [['ahead', 15], ['right', 2], ['left', 21], ['left', 3], ['right', 21], ['right', 2], ['left', 19]];
 const probe = new Route({ from: { col: -1, row: 0 }, legs: LEGS }), at = i => probe.nodes[i].s;      // where each leg's straight begins
 export const LEG = LEGS.map((_, i) => at(i));
+/** How far the whole way lies above the street. Lowest he flies is 2.4 m above the way, so 8 m above the road: from there the cars look small enough.
+ *  Bridges, drones and the ceiling all rise with it, which leaves exactly the same room to move. */
+const LIFT = 5.6;
 const RIVER = 62;      // the river takes the place of this row of blocks and the next
 
 // The quarters: how the houses look on both sides of the street
@@ -76,9 +79,9 @@ wave(9850, 'gunner', { n: 2, u: alt(-16, 16), y: 17, fire: 72, lead: 0.3, stay: 
 export const FLIGHT = {
   route: {
     from: { col: -1, row: 0 }, legs: LEGS,
-    width: [[-1e9, 23], [narrow - 60, 23], [narrow + 70, 15], [LEG[5] - 330, 15], [LEG[5] - 230, 23], [LEG[6] + 60, 23], [LEG[6] + 480, 30], [1e9, 30]],
+    width: [[-1e9, 23], [narrow - 60, 23], [narrow + 70, 15], [LEG[5] - 220, 15], [LEG[5] - 180, 23], [LEG[6] + 60, 23], [LEG[6] + 480, 30], [1e9, 30]],
     // he drops in from a roof high over the city; at the corners the way rises over the low roofs it cuts across, and once more over the river
-    height: [[-1e9, 168], [40, 168], [430, 0], ...[[1760, 2330], [4690, 5390], [7750, 8320]].flatMap(([a, b]) => [[a, 0], [a + 125, 16], [b - 125, 16], [b, 0]]), [LEG[6] + 250, 0], [LEG[6] + 470, 16], [LEG[6] + 830, 16], [LEG[6] + 1050, 0], [1e9, 0]],
+    height: [[-1e9, 168], [40, 168], [430, 0], ...[[1760, 2330], [4690, 5390], [7750, 8320]].flatMap(([a, b]) => [[a, 0], [a + 125, 16], [b - 125, 16], [b, 0]]), [LEG[6] + 250, 0], [LEG[6] + 470, 16], [LEG[6] + 830, 16], [LEG[6] + 1050, 0]].map(([s, y]) => [s, y + LIFT]).concat([[end - 330, LIFT], [end - 130, 0], [1e9, 0]]),
     speed: [[-1e9, 58], [420, 58], [LEG[2], 61], [LEG[4], 66], [narrow, 64], [LEG[6], 67], [LEG[6] + 900, 72], [1e9, 72]],
   },
   tower: { x: 0, z: probe.end.z + 2500 * 0.2 + 74, size: 2500 }, river: { z: (RIVER + 1) * BLOCK, half: BLOCK - 23 }, districts: DISTRICTS,

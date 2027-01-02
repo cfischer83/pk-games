@@ -26,7 +26,8 @@ The kits' own players are the best way to see a clip move: open `Preview.html` i
 - **Time:** clips keep the kit's timing, also where frames differ in length. Only `walk` goes by distance (see `stride`).
 - **`_armored`** is the silver suit without open wings. For Keenara, who is metal already, it means wings folded on her back.
 - **`silver_…`** clips are not in the kit: they are the kit's own spin, roll, spin dash, hurt, brake and arms-raised cells in the colours of the armor, made by `npm run heroes`, because the kit has no armored versions of them. If a new kit brings its own, put those names in `POSES` instead.
-- **From behind, in 3D** (level 6) the game uses `flight_rear_level`, `flight_rear_left`, `flight_rear_right` and `flight_side_level`, enlarged three times by `tools/art/flight/flash.js`.
+- **Two Flash kits.** Side-scrolling levels use `references/Flash_Unified_Kit/`, with outlines. Levels flown in 3D use `references/Flash_Lineless_Kit/`, the same cells without outlines, because nothing else in the 3D world has any. Cells, clips, timing and origins are the same in both.
+- **In 3D** (level 6) the game uses `flight_rear_level`, `flight_rear_left`, `flight_rear_right` and `flight_side_level` of the lineless kit, enlarged three times. After a change to that kit run `npx electron tools/canvas.mjs tools/art/flight/flash.js`. For another clip add its cells to `CLIPS` at the top of that file.
 - **Movement** is the game's job: clips play on the spot. A pose with a `stride` in `POSES` is timed by distance, so the feet do not slide.
 
 Drawing a clip, `t` in seconds:

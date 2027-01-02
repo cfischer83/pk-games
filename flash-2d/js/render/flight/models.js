@@ -11,13 +11,15 @@ export const aim = (yaw, pitch = 0, roll = 0) => qmul(qmul(about(0, 1, 0, yaw), 
 const FWD = about(1, 0, 0, Math.PI / 2);      // lays a standing solid down, its top to the front
 const ID = [0, 0, 0, 1];
 
+/** Black outlines round drones, cars and bolts. Off: Flash comes from his lineless kit here, and nothing else in the 3D city has lines. */
+export const LINES = false;
 /** The moving things of one picture, sorted by shape. */
 export class Crowd {
   constructor() { this.plain = {}; this.ink = {}; }
   clear() { for (const l of [this.plain, this.ink]) for (const k in l) l[k].length = 0; }
   add(shape, p, s, q, o = {}, ink = false) { const l = ink ? this.ink : this.plain, a = l[shape] ??= []; part(a, p[0], p[1], p[2], s[0], s[1], s[2], o); a.push(q[0], q[1], q[2], q[3]); }
   /** A whole model at p, turned by q, k times its size. eye: colour of its eye; white: just been hit. */
-  put(model, p, q = ID, k = 1, { eye = null, white = false, ink = true, time = 0, glow = 1 } = {}) {
+  put(model, p, q = ID, k = 1, { eye = null, white = false, ink = LINES, time = 0, glow = 1 } = {}) {
     for (const m of model) { let { p: a, s, q: r = ID, o } = m; if (m.turn) r = qmul(about(...m.turn.slice(0, 3), time * m.turn[3]), r); if (m.eye && eye) o = { ...o, tint: eye.tint, glow: o.glow * eye.glow }; if (glow !== 1 && o.kind === light && !m.eye) o = { ...o, glow: o.glow * glow }; if (white) o = { ...o, kind: light, tint: '#ffffff', glow: 1.1 }; const v = qrot(q, [a[0] * k, a[1] * k, a[2] * k]); this.add(m.f, [p[0] + v[0], p[1] + v[1], p[2] + v[2]], [s[0] * k, s[1] * k, s[2] * k], qmul(q, r), o, ink && o.kind !== light); }
   }
 }

@@ -65,7 +65,7 @@ Keys and buttons can be changed under Options. The arrow keys, Enter, Esc and Ba
 - `js/scenes/portal.js` the scene after level 3 (the portal, and "50 years earlier"), on the same machinery as the story. When level 3 is won it plays and then leads to the next level in `js/levels/index.js`, or to the title after the last one.
 - `img/`, `audio/` finished art and sound. Both are made by scripts in `tools/`:
   - Flash, Zean, Foxina and Keenara come from the sprite kits in `references/`: `npm run heroes` brings them in, and [SPRITES.md](SPRITES.md) lists every animation by name, those not used yet as well.
-  - `tools/art/flight/` for level 6: `flash.js` enlarges the kit's flying cells smoothly for the 3D view, `landing.js` cuts the landing pose and the back view out of the reference sheet. Run them again after a change to the kit or the sheet: `npx electron tools/canvas.mjs tools/art/flight/flash.js`.
+  - `tools/art/flight/` for level 6: `flash.js` enlarges the flying cells of Flash's lineless kit smoothly for the 3D view, `landing.js` cuts the landing pose and the back view out of the reference sheet and takes their outlines out. Run them again after a change to the kit or the sheet: `npx electron tools/canvas.mjs tools/art/flight/flash.js`.
   - `npm run art` rebuilds the other sprites (`tools/art/sprites/`), lettering, planets and icon.
   - `tools/art/comic/` the comic-book art. `heroes/` holds one file per character: outlines placed by eye over the original drawing, plus flat colours. `flat.js` paints them (one colour and one light tone per part, clean ink outlines, no hatching) and `hero.js` saves the picture: `npx electron tools/canvas.mjs tools/art/comic/hero.js zean img/story2/zean_hero.webp`. Add `-` and a folder with the scans to also save a check picture against the drawing. `env/` paints the city, skies, prison and The Tower, `planets.js` the planets, `logo.js` the logo and name lettering.
     `walk/` draws the four heroes walking for the portal scene: `rig.js` is the walk they share, one file per hero draws him or her from the side, looking ahead, `sheet.js` saves the pictures.
@@ -83,6 +83,6 @@ Keys and buttons can be changed under Options. The arrow keys, Enter, Esc and Ba
 ## Tuning
 
 - Flash's speed, jump and gravity: `P` at the top of `js/sim/player.js`
-- The flight: `FLY` (steering, fire, roll), `LEVELS` (the three difficulties) and `FOES` (what drones take) at the top of `js/sim/flight.js`; how fast he flies and how wide each street is: `speed` and `width` in `js/levels/flight6.js`
+- The flight: `FLY` (steering, fire, roll), `LEVELS` (the three difficulties) and `FOES` (what drones take) at the top of `js/sim/flight.js`; how fast he flies and how wide each street is: `speed` and `width` in `js/levels/flight6.js`; how high above the road he stays: `LIFT` there
 - Difficulty settings, wizard health and how hard the cloud presses (`chase`): `DIFFICULTY` in `js/sim/world.js`
 - How close the cloud stays: `LEASH` in `js/sim/chase.js`; how fast it is: `speed` in each `L.chaseFrom()` of the level. Sideways it never waits, so keep loops out of that stretch
